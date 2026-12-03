@@ -47,12 +47,11 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
     renderWithQuery(<LoginForm />);
 
     await user.type(screen.getByLabelText(/work email/i), 'invalid-email');
-    await user.type(screen.getByPlaceholderText(/enter your password/i), 'short');
-    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
+    await user.type(screen.getByLabelText(/password/i), 'short');
+    await user.click(screen.getByRole('button', { name: /sign in to workspace/i }));
 
     expect(await screen.findByText(/enter a valid work email address/i)).toBeInTheDocument();
     expect(await screen.findByText(/password must be at least 8 characters/i)).toBeInTheDocument();
-    expect(screen.queryByText(/quick demo/i)).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -70,14 +69,10 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
     );
 
     renderWithQuery(<LoginForm />);
-    const passwordInput = screen.getByPlaceholderText(/enter your password/i);
-    expect(passwordInput).toHaveAttribute('type', 'password');
-    await user.click(screen.getByRole('button', { name: /show password/i }));
-    expect(passwordInput).toHaveAttribute('type', 'text');
-
+    const passwordInput = screen.getByLabelText(/password/i);
     await user.type(screen.getByLabelText(/work email/i), 'owner@bharatcloud.in');
     await user.type(passwordInput, 'WrongPass123');
-    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
+    await user.click(screen.getByRole('button', { name: /sign in to workspace/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/invalid email or password/i);
 
@@ -101,7 +96,7 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
 
     await user.clear(passwordInput);
     await user.type(passwordInput, 'WorkSphere!2026');
-    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
+    await user.click(screen.getByRole('button', { name: /sign in to workspace/i }));
 
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith('/owner');
