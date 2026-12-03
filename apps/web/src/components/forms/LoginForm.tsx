@@ -153,16 +153,7 @@ export function LoginForm() {
       </form>
 
       <div className="border-t border-slate-200 pt-5">
-        <div className="flex items-center justify-between">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Quick Demo Accounts
-          </p>
-          <span className="font-mono text-[11px] text-slate-400">Password: WorkSphere!2026</span>
-        </div>
-        <p className="mt-1 text-xs text-slate-500">
-          Click any user below to auto-fill their email and password.
-        </p>
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {DEMO_ACCOUNTS.map((acct) => (
             <button
               key={acct.email}
