@@ -18,6 +18,7 @@ out/
 coverage/
 
 # Local SQLite database files
+data/
 apps/api/data/
 *.db
 *.db-shm
