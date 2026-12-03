@@ -8,7 +8,7 @@ import {
   requireTenantContext,
 } from '../../middleware/auth';
 import { validateBody } from '../../middleware/validate';
-import { createTask, listTasks, updateTask } from '../../services/taskService';
+import { createTask, deleteTask, listTasks, updateTask } from '../../services/taskService';
 import { sendOk } from '../../utils/response';
 
 export function createTasksRouter(config: AppConfig, db: SqliteDb): Router {
@@ -76,6 +76,25 @@ export function createTasksRouter(config: AppConfig, db: SqliteDb): Router {
           req.requestId,
         );
         sendOk(res, task);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.delete(
+    '/:taskId',
+    requirePermission('org:tasks:write'),
+    (req, res, next) => {
+      try {
+        deleteTask(
+          db,
+          req.auth!.organizationId!,
+          String(req.params.taskId),
+          { userId: req.auth!.userId, email: req.auth!.email },
+          req.requestId,
+        );
+        sendOk(res, { deleted: true });
       } catch (err) {
         next(err);
       }

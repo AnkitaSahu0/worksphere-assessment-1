@@ -11,6 +11,45 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export const ORGANIZATION_PLANS = ['starter', 'growth', 'enterprise'] as const;
 export type OrganizationPlan = (typeof ORGANIZATION_PLANS)[number];
 
+export const registerOrganizationSchema = z.object({
+  organizationName: z
+    .string()
+    .trim()
+    .min(2, 'Organization name must be at least 2 characters')
+    .max(120, 'Organization name cannot exceed 120 characters'),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(2, 'Workspace URL slug must be at least 2 characters')
+    .max(60, 'Workspace URL slug cannot exceed 60 characters')
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use only lowercase letters, numbers, and hyphens'),
+  plan: z.enum(ORGANIZATION_PLANS).default('growth'),
+  fullName: z
+    .string()
+    .trim()
+    .min(2, 'Full name must be at least 2 characters')
+    .max(120),
+  email: z.string().trim().email('Enter a valid work email address').max(255),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(128),
+});
+
+export type RegisterOrganizationInput = z.infer<typeof registerOrganizationSchema>;
+
+export const acceptInvitationSchema = z.object({
+  invitationId: z.string().trim().min(4, 'Enter a valid invitation code'),
+  email: z.string().trim().email('Enter the invited email address').max(255),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(128),
+});
+
+export type AcceptInvitationInput = z.infer<typeof acceptInvitationSchema>;
+
 export const ORGANIZATION_STATUSES = ['active', 'suspended'] as const;
 export type OrganizationStatus = (typeof ORGANIZATION_STATUSES)[number];
 

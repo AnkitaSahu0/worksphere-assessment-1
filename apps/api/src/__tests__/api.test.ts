@@ -231,4 +231,63 @@ describe('WorkSphere Core API — Auth, RBAC, Validation & Tenant Isolation', ()
     expect(loginSuspended.status).toBe(403);
     expect(loginSuspended.body.error.code).toBe('ORG_SUSPENDED');
   });
+
+  it('registers a new organization self-service, activates an invitation, and enforces task delete RBAC', async () => {
+    const regRes = await request(app).post('/api/v1/auth/register-organization').send({
+      organizationName: 'Kaveri Mobility',
+      slug: 'kaveri-mobility',
+      plan: 'growth',
+      fullName: 'Deepak Nair',
+      email: 'deepak@kaveri.in',
+      password: 'StrongPassword!99',
+    });
+    expect(regRes.status).toBe(201);
+    expect(regRes.body.data.user.role).toBe('organization_owner');
+    expect(regRes.body.data.user.organizationSlug).toBe('kaveri-mobility');
+
+    const ownerToken = regRes.body.data.accessToken as string;
+
+    const inviteRes = await request(app)
+      .post('/api/v1/org/invitations')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        email: 'swati@kaveri.in',
+        fullName: 'Swati Kulkarni',
+        role: 'project_manager',
+      });
+    expect(inviteRes.status).toBe(201);
+    const inviteId = inviteRes.body.data.id as string;
+
+    // Invalid invitation code fails cleanly
+    const badAccept = await request(app).post('/api/v1/auth/accept-invite').send({
+      invitationId: 'inv-does-not-exist',
+      email: 'swati@kaveri.in',
+      password: 'StrongPassword!99',
+    });
+    expect(badAccept.status).toBe(404);
+
+    // Valid invitation activation signs user into organization as project_manager
+    const acceptRes = await request(app).post('/api/v1/auth/accept-invite').send({
+      invitationId: inviteId,
+      email: 'swati@kaveri.in',
+      password: 'StrongPassword!99',
+    });
+    expect(acceptRes.status).toBe(201);
+    expect(acceptRes.body.data.user.role).toBe('project_manager');
+    expect(acceptRes.body.data.user.organizationSlug).toBe('kaveri-mobility');
+
+    // Team member cannot delete tasks, while project manager can
+    const member = await signIn('member@bharatcloud.in');
+    const memberDel = await request(app)
+      .delete('/api/v1/tasks/tsk-bharat-001')
+      .set('Authorization', `Bearer ${member.accessToken}`);
+    expect(memberDel.status).toBe(403);
+
+    const pm = await signIn('pm@bharatcloud.in');
+    const pmDel = await request(app)
+      .delete('/api/v1/tasks/tsk-bharat-006')
+      .set('Authorization', `Bearer ${pm.accessToken}`);
+    expect(pmDel.status).toBe(200);
+    expect(pmDel.body.data.deleted).toBe(true);
+  });
 });

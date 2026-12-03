@@ -248,3 +248,30 @@ export function updateTask(
 
   return getTaskById(db, organizationId, taskId);
 }
+
+export function deleteTask(
+  db: SqliteDb,
+  organizationId: string,
+  taskId: string,
+  actor: { userId: string; email: string },
+  requestId: string,
+): void {
+  const existing = getTaskById(db, organizationId, taskId);
+
+  withTransaction(db, () => {
+    db.prepare('DELETE FROM tasks WHERE id = ? AND organization_id = ?').run(
+      taskId,
+      organizationId,
+    );
+    recordAuditLog(db, {
+      organizationId,
+      actorId: actor.userId,
+      actorEmail: actor.email,
+      action: 'TASK_DELETED',
+      resourceType: 'task',
+      resourceId: taskId,
+      metadata: { title: existing.title, projectKey: existing.projectKey },
+      requestId,
+    });
+  });
+}

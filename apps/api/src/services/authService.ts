@@ -1,10 +1,15 @@
 import crypto from 'node:crypto';
 import jwt, { type SignOptions } from 'jsonwebtoken';
-import type { AuthUser, UserRole } from '@worksphere/shared';
+import type {
+  AcceptInvitationInput,
+  AuthUser,
+  RegisterOrganizationInput,
+  UserRole,
+} from '@worksphere/shared';
 import type { AppConfig } from '../config/env';
-import { hashToken, verifyPassword } from '../db/password';
+import { hashPassword, hashToken, verifyPassword } from '../db/password';
 import { type SqliteDb, withTransaction } from '../db/sqlite';
-import { forbidden, unauthorized } from '../utils/errors';
+import { conflict, forbidden, notFound, unauthorized } from '../utils/errors';
 import { recordAuditLog } from './auditService';
 
 interface UserJoinRow {
@@ -237,4 +242,141 @@ export function getAuthUserById(db: SqliteDb, userId: string): AuthUser {
   }
 
   return toAuthUser(row);
+}
+
+export function registerOrganizationAndOwner(
+  db: SqliteDb,
+  config: AppConfig,
+  input: RegisterOrganizationInput,
+  requestId: string,
+): { user: AuthUser; accessToken: string; refreshToken: string } {
+  const slug = input.slug.trim().toLowerCase();
+  const email = input.email.trim().toLowerCase();
+
+  const existingSlug = db
+    .prepare('SELECT id FROM organizations WHERE lower(slug) = ?')
+    .get(slug);
+  if (existingSlug) {
+    throw conflict(`Workspace URL '${slug}' is already taken`, 'ORG_SLUG_EXISTS');
+  }
+
+  const existingEmail = db
+    .prepare('SELECT id FROM users WHERE lower(email) = ?')
+    .get(email);
+  if (existingEmail) {
+    throw conflict('An account with this work email already exists', 'USER_EMAIL_EXISTS');
+  }
+
+  const orgId = `org-${crypto.randomUUID().slice(0, 8)}`;
+  const ownerId = `usr-${crypto.randomUUID().slice(0, 8)}`;
+  const now = new Date().toISOString();
+  const passwordHash = hashPassword(input.password);
+
+  withTransaction(db, () => {
+    db.prepare(
+      'INSERT INTO organizations (id, name, slug, plan, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    ).run(orgId, input.organizationName.trim(), slug, input.plan, 'active', now, now);
+
+    db.prepare(
+      `INSERT INTO users (id, organization_id, email, full_name, password_hash, role, status, job_title, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'organization_owner', 'active', 'Organization Owner', ?, ?)`,
+    ).run(ownerId, orgId, email, input.fullName.trim(), passwordHash, now, now);
+
+    recordAuditLog(db, {
+      organizationId: orgId,
+      actorId: ownerId,
+      actorEmail: email,
+      action: 'ORGANIZATION_REGISTERED',
+      resourceType: 'organization',
+      resourceId: orgId,
+      metadata: { slug, plan: input.plan },
+      requestId,
+    });
+  });
+
+  const user = getAuthUserById(db, ownerId);
+  const accessToken = signAccessToken(user, config);
+  const refreshToken = issueRefreshToken(db, user.id, config);
+  return { user, accessToken, refreshToken };
+}
+
+export function acceptOrganizationInvitation(
+  db: SqliteDb,
+  config: AppConfig,
+  input: AcceptInvitationInput,
+  requestId: string,
+): { user: AuthUser; accessToken: string; refreshToken: string } {
+  const email = input.email.trim().toLowerCase();
+  const invitation = db
+    .prepare(
+      `SELECT i.id, i.organization_id, i.email, i.full_name, i.role, i.status, i.expires_at,
+              o.status AS org_status
+       FROM invitations i
+       JOIN organizations o ON o.id = i.organization_id
+       WHERE i.id = ? AND lower(i.email) = ?`,
+    )
+    .get(input.invitationId.trim(), email) as
+    | {
+        id: string;
+        organization_id: string;
+        email: string;
+        full_name: string;
+        role: UserRole;
+        status: string;
+        expires_at: string;
+        org_status: string;
+      }
+    | undefined;
+
+  if (!invitation) {
+    throw notFound('No matching invitation was found for this email', 'INVITATION_NOT_FOUND');
+  }
+  if (invitation.status !== 'pending') {
+    throw conflict(
+      `This invitation has already been ${invitation.status}`,
+      'INVITATION_NOT_PENDING',
+    );
+  }
+  if (new Date(invitation.expires_at).getTime() <= Date.now()) {
+    throw conflict('This invitation has expired. Request a new invitation.', 'INVITATION_EXPIRED');
+  }
+  if (invitation.org_status !== 'active') {
+    throw forbidden('This organization is currently suspended', 'ORG_SUSPENDED');
+  }
+
+  const existingUser = db
+    .prepare('SELECT id FROM users WHERE lower(email) = ?')
+    .get(email);
+  if (existingUser) {
+    throw conflict('An account with this email already exists', 'USER_EMAIL_EXISTS');
+  }
+
+  const userId = `usr-${crypto.randomUUID().slice(0, 8)}`;
+  const now = new Date().toISOString();
+  const passwordHash = hashPassword(input.password);
+
+  withTransaction(db, () => {
+    db.prepare(
+      `INSERT INTO users (id, organization_id, email, full_name, password_hash, role, status, job_title, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'active', '', ?, ?)`,
+    ).run(userId, invitation.organization_id, email, invitation.full_name, passwordHash, invitation.role, now, now);
+
+    db.prepare(`UPDATE invitations SET status = 'accepted' WHERE id = ?`).run(invitation.id);
+
+    recordAuditLog(db, {
+      organizationId: invitation.organization_id,
+      actorId: userId,
+      actorEmail: email,
+      action: 'INVITATION_ACCEPTED',
+      resourceType: 'invitation',
+      resourceId: invitation.id,
+      metadata: { role: invitation.role },
+      requestId,
+    });
+  });
+
+  const user = getAuthUserById(db, userId);
+  const accessToken = signAccessToken(user, config);
+  const refreshToken = issueRefreshToken(db, user.id, config);
+  return { user, accessToken, refreshToken };
 }

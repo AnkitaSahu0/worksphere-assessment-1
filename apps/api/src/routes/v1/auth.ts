@@ -1,5 +1,9 @@
 import { Router, type Response } from 'express';
-import { loginSchema } from '@worksphere/shared';
+import {
+  acceptInvitationSchema,
+  loginSchema,
+  registerOrganizationSchema,
+} from '@worksphere/shared';
 import type { AppConfig } from '../../config/env';
 import type { SqliteDb } from '../../db/sqlite';
 import {
@@ -9,8 +13,10 @@ import {
 } from '../../middleware/auth';
 import { validateBody } from '../../middleware/validate';
 import {
+  acceptOrganizationInvitation,
   getAuthUserById,
   loginWithCredentials,
+  registerOrganizationAndOwner,
   revokeRefreshToken,
   rotateRefreshToken,
 } from '../../services/authService';
@@ -74,6 +80,50 @@ export function createAuthRouter(config: AppConfig, db: SqliteDb): Router {
       next(err);
     }
   });
+
+  router.post(
+    '/register-organization',
+    validateBody(registerOrganizationSchema),
+    (req, res, next) => {
+      try {
+        const result = registerOrganizationAndOwner(db, config, req.body, req.requestId);
+        setAuthCookies(res, config, result.accessToken, result.refreshToken);
+        sendOk(
+          res,
+          {
+            user: result.user,
+            accessToken: result.accessToken,
+            refreshToken: result.refreshToken,
+          },
+          201,
+        );
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    '/accept-invite',
+    validateBody(acceptInvitationSchema),
+    (req, res, next) => {
+      try {
+        const result = acceptOrganizationInvitation(db, config, req.body, req.requestId);
+        setAuthCookies(res, config, result.accessToken, result.refreshToken);
+        sendOk(
+          res,
+          {
+            user: result.user,
+            accessToken: result.accessToken,
+            refreshToken: result.refreshToken,
+          },
+          201,
+        );
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   router.post('/refresh', (req, res, next) => {
     try {

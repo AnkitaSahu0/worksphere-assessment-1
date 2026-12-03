@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AuthUser, MemberDto, TaskDto } from '@worksphere/shared';
 import { LoginForm } from '@/components/forms/LoginForm';
+import { RegisterOrganizationForm } from '@/components/forms/RegisterOrganizationForm';
 import { CreateProjectForm } from '@/components/forms/CreateProjectForm';
 import { RoleShell } from '@/components/layout/RoleShell';
 import { MemberWorkspaceClient } from '@/components/workspaces/MemberWorkspaceClient';
@@ -46,11 +47,12 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
     renderWithQuery(<LoginForm />);
 
     await user.type(screen.getByLabelText(/work email/i), 'invalid-email');
-    await user.type(screen.getByLabelText(/password/i), 'short');
-    await user.click(screen.getByRole('button', { name: /sign in to workspace/i }));
+    await user.type(screen.getByPlaceholderText(/enter your password/i), 'short');
+    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
 
     expect(await screen.findByText(/enter a valid work email address/i)).toBeInTheDocument();
     expect(await screen.findByText(/password must be at least 8 characters/i)).toBeInTheDocument();
+    expect(screen.queryByText(/quick demo/i)).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -68,9 +70,14 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
     );
 
     renderWithQuery(<LoginForm />);
+    const passwordInput = screen.getByPlaceholderText(/enter your password/i);
+    expect(passwordInput).toHaveAttribute('type', 'password');
+    await user.click(screen.getByRole('button', { name: /show password/i }));
+    expect(passwordInput).toHaveAttribute('type', 'text');
+
     await user.type(screen.getByLabelText(/work email/i), 'owner@bharatcloud.in');
-    await user.type(screen.getByLabelText(/password/i), 'WrongPass123');
-    await user.click(screen.getByRole('button', { name: /sign in to workspace/i }));
+    await user.type(passwordInput, 'WrongPass123');
+    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/invalid email or password/i);
 
@@ -92,9 +99,45 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
       }),
     );
 
-    await user.clear(screen.getByLabelText(/password/i));
-    await user.type(screen.getByLabelText(/password/i), 'WorkSphere!2026');
-    await user.click(screen.getByRole('button', { name: /sign in to workspace/i }));
+    await user.clear(passwordInput);
+    await user.type(passwordInput, 'WorkSphere!2026');
+    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
+
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith('/owner');
+    });
+  });
+
+  it('auto-generates workspace slug and registers a new organization cleanly', async () => {
+    const user = userEvent.setup();
+
+    fetchMock.mockResolvedValueOnce(
+      mockJsonResponse(201, {
+        data: {
+          user: {
+            id: 'usr-new',
+            role: 'organization_owner',
+            email: 'nikhil@suryadev.in',
+            fullName: 'Nikhil Kapoor',
+            organizationId: 'org-new',
+            organizationName: 'Suryadev Logistics',
+            organizationSlug: 'suryadev-logistics',
+            jobTitle: 'Organization Owner',
+          },
+        },
+        requestId: 'req-reg',
+      }),
+    );
+
+    renderWithQuery(<RegisterOrganizationForm />);
+
+    await user.type(screen.getByLabelText(/organization name/i), 'Suryadev Logistics');
+    expect(screen.getByLabelText(/workspace url slug/i)).toHaveValue('suryadev-logistics');
+
+    await user.type(screen.getByLabelText(/your full name/i), 'Nikhil Kapoor');
+    await user.type(screen.getByLabelText(/work email/i), 'nikhil@suryadev.in');
+    await user.type(screen.getByPlaceholderText(/create a strong password/i), 'StrongPass!99');
+    await user.click(screen.getByRole('button', { name: /create organization workspace/i }));
 
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith('/owner');

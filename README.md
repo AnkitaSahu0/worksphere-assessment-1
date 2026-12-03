@@ -69,9 +69,9 @@ npm run dev
 
 ---
 
-## Seeded Evaluation Accounts
+## Seeded Evaluation Accounts (Local Testing)
 
-All seeded accounts share the development password `WorkSphere!2026`. You can also click any persona card on `/login` to populate credentials.
+For local evaluation, the seed database initializes these accounts (password `WorkSphere!2026`). You can also register a brand-new organization directly from `/register` or invite and activate members via `/accept-invite`.
 
 | Role | Tenant Organization | Name | Email | Default Route |
 | --- | --- | --- | --- | --- |

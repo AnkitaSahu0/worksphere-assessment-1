@@ -59,6 +59,22 @@ paths:
           description: Authenticated session with access and refresh tokens
         '401':
           description: Invalid credentials
+  /auth/register-organization:
+    post:
+      summary: Self-service creation of a new organization and Organization Owner account
+      responses:
+        '201':
+          description: Organization created and owner authenticated
+        '409':
+          description: Slug or email already exists
+  /auth/accept-invite:
+    post:
+      summary: Activate a pending organization invitation and set user password
+      responses:
+        '201':
+          description: Member account activated and authenticated
+        '404':
+          description: Matching invitation not found
   /auth/refresh:
     post:
       summary: Rotate refresh token and issue a fresh access token

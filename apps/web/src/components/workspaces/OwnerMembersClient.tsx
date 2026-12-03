@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { UserPlus } from 'lucide-react';
+import { Copy, UserPlus } from 'lucide-react';
 import {
   ORG_INVITABLE_ROLES,
   ROLE_LABELS,
@@ -224,14 +224,29 @@ export function OwnerMembersClient({
                   </td>
                   <td className="px-5 py-3.5 text-right">
                     {inv.status === 'pending' ? (
-                      <button
-                        type="button"
-                        disabled={revokeMutation.isPending}
-                        onClick={() => revokeMutation.mutate(inv.id)}
-                        className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50"
-                      >
-                        Revoke
-                      </button>
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const url = `${window.location.origin}/accept-invite?id=${encodeURIComponent(inv.id)}&email=${encodeURIComponent(inv.email)}`;
+                            await navigator.clipboard?.writeText(url);
+                            setBannerError(null);
+                            setBannerSuccess(`Copied invite link for ${inv.email} (Code: ${inv.id}).`);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          <Copy className="h-3 w-3" aria-hidden="true" />
+                          <span>Copy link</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={revokeMutation.isPending}
+                          onClick={() => revokeMutation.mutate(inv.id)}
+                          className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                        >
+                          Revoke
+                        </button>
+                      </div>
                     ) : (
                       <span className="text-xs text-slate-400">—</span>
                     )}

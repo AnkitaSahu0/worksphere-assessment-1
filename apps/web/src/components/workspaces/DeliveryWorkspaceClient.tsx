@@ -2,11 +2,13 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckSquare, FolderKanban, Plus, Search } from 'lucide-react';
+import { CheckSquare, FolderKanban, Plus, Search, Trash2 } from 'lucide-react';
 import {
+  PROJECT_STATUSES,
   TASK_STATUSES,
   type MemberDto,
   type ProjectDto,
+  type ProjectStatus,
   type TaskDto,
   type TaskStatus,
 } from '@worksphere/shared';
@@ -78,6 +80,34 @@ export function DeliveryWorkspaceClient({
     },
     onError: (err) => {
       setErrorMessage(err instanceof ApiClientError ? err.message : 'Unable to update task');
+    },
+  });
+
+  const updateProjectMutation = useMutation({
+    mutationFn: ({ projectId, status }: { projectId: string; status: ProjectStatus }) =>
+      apiRequest<ProjectDto>(`/projects/${projectId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }),
+    onSuccess: () => {
+      setErrorMessage(null);
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
+    },
+    onError: (err) => {
+      setErrorMessage(err instanceof ApiClientError ? err.message : 'Unable to update project');
+    },
+  });
+
+  const deleteTaskMutation = useMutation({
+    mutationFn: (taskId: string) =>
+      apiRequest<{ deleted: boolean }>(`/tasks/${taskId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      setErrorMessage(null);
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
+    },
+    onError: (err) => {
+      setErrorMessage(err instanceof ApiClientError ? err.message : 'Unable to delete task');
     },
   });
 
@@ -230,7 +260,28 @@ export function DeliveryWorkspaceClient({
                       <span className="font-mono text-xs font-semibold text-blue-700">
                         {project.projectKey}
                       </span>
-                      <ProjectStatusBadge status={project.status} />
+                      {canManage ? (
+                        <select
+                          aria-label={`Status for ${project.name}`}
+                          value={project.status}
+                          disabled={updateProjectMutation.isPending}
+                          onChange={(e) =>
+                            updateProjectMutation.mutate({
+                              projectId: project.id,
+                              status: e.target.value as ProjectStatus,
+                            })
+                          }
+                          className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700"
+                        >
+                          {PROJECT_STATUSES.map((s) => (
+                            <option key={s} value={s}>
+                              {s.replace('_', ' ')}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <ProjectStatusBadge status={project.status} />
+                      )}
                     </div>
                     <h3 className="mt-2 text-base font-semibold text-slate-900">{project.name}</h3>
                     <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">
@@ -290,6 +341,11 @@ export function DeliveryWorkspaceClient({
                   <th scope="col" className="px-5 py-3">
                     Status
                   </th>
+                  {canManage && (
+                    <th scope="col" className="px-5 py-3 text-right">
+                      Action
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 bg-white">
@@ -363,6 +419,19 @@ export function DeliveryWorkspaceClient({
                         <TaskStatusBadge status={task.status} />
                       )}
                     </td>
+                    {canManage && (
+                      <td className="px-5 py-3.5 text-right">
+                        <button
+                          type="button"
+                          disabled={deleteTaskMutation.isPending}
+                          onClick={() => deleteTaskMutation.mutate(task.id)}
+                          aria-label={`Delete ${task.title}`}
+                          className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
