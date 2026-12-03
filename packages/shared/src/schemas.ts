@@ -1,0 +1,133 @@
+import { z } from 'zod';
+import { ORG_INVITABLE_ROLES } from './roles';
+
+export const loginSchema = z.object({
+  email: z.string().trim().email('Enter a valid work email address').max(255),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+});
+
+export type LoginInput = z.infer<typeof loginSchema>;
+
+export const ORGANIZATION_PLANS = ['starter', 'growth', 'enterprise'] as const;
+export type OrganizationPlan = (typeof ORGANIZATION_PLANS)[number];
+
+export const ORGANIZATION_STATUSES = ['active', 'suspended'] as const;
+export type OrganizationStatus = (typeof ORGANIZATION_STATUSES)[number];
+
+export const createOrganizationSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Organization name must be at least 2 characters')
+    .max(120, 'Organization name cannot exceed 120 characters'),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(2, 'Slug must be at least 2 characters')
+    .max(60, 'Slug cannot exceed 60 characters')
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug may only contain lowercase letters, numbers, and hyphens'),
+  plan: z.enum(ORGANIZATION_PLANS),
+  ownerEmail: z.string().trim().email('Enter a valid owner email').max(255),
+  ownerName: z.string().trim().min(2, 'Owner name must be at least 2 characters').max(120),
+});
+
+export type CreateOrganizationInput = z.infer<typeof createOrganizationSchema>;
+
+export const updateOrganizationStatusSchema = z.object({
+  status: z.enum(ORGANIZATION_STATUSES),
+});
+
+export type UpdateOrganizationStatusInput = z.infer<typeof updateOrganizationStatusSchema>;
+
+export const createInvitationSchema = z.object({
+  email: z.string().trim().email('Enter a valid email address').max(255),
+  fullName: z.string().trim().min(2, 'Full name must be at least 2 characters').max(120),
+  role: z.enum(ORG_INVITABLE_ROLES),
+});
+
+export type CreateInvitationInput = z.infer<typeof createInvitationSchema>;
+
+export const updateMemberRoleSchema = z.object({
+  role: z.enum(ORG_INVITABLE_ROLES),
+});
+
+export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
+
+export const PROJECT_STATUSES = ['planning', 'active', 'at_risk', 'completed'] as const;
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
+export const createProjectSchema = z.object({
+  projectKey: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .min(2, 'Project key must be 2–10 characters')
+    .max(10, 'Project key must be 2–10 characters')
+    .regex(/^[A-Z][A-Z0-9]*$/, 'Project key must start with a letter and contain only A–Z and 0–9'),
+  name: z
+    .string()
+    .trim()
+    .min(3, 'Project name must be at least 3 characters')
+    .max(140, 'Project name cannot exceed 140 characters'),
+  description: z.string().trim().max(2000, 'Description cannot exceed 2000 characters').default(''),
+  status: z.enum(PROJECT_STATUSES).default('active'),
+  leadUserId: z.string().trim().min(1, 'Select a project lead'),
+  targetDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Target date must use YYYY-MM-DD format'),
+});
+
+export type CreateProjectInput = z.infer<typeof createProjectSchema>;
+
+export const updateProjectSchema = createProjectSchema.partial().refine(
+  (data) => Object.keys(data).length > 0,
+  { message: 'Provide at least one field to update' },
+);
+
+export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
+
+export const TASK_STATUSES = ['todo', 'in_progress', 'in_review', 'done'] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+export const TASK_PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+
+export const createTaskSchema = z.object({
+  projectId: z.string().trim().min(1, 'Select a project'),
+  title: z
+    .string()
+    .trim()
+    .min(3, 'Task title must be at least 3 characters')
+    .max(180, 'Task title cannot exceed 180 characters'),
+  description: z.string().trim().max(2000, 'Description cannot exceed 2000 characters').default(''),
+  status: z.enum(TASK_STATUSES).default('todo'),
+  priority: z.enum(TASK_PRIORITIES).default('medium'),
+  assigneeId: z.string().trim().nullable().optional(),
+  dueDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Due date must use YYYY-MM-DD format'),
+});
+
+export type CreateTaskInput = z.infer<typeof createTaskSchema>;
+
+export const updateTaskSchema = z
+  .object({
+    title: z.string().trim().min(3).max(180).optional(),
+    description: z.string().trim().max(2000).optional(),
+    status: z.enum(TASK_STATUSES).optional(),
+    priority: z.enum(TASK_PRIORITIES).optional(),
+    assigneeId: z.string().trim().nullable().optional(),
+    dueDate: z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Due date must use YYYY-MM-DD format')
+      .optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'Provide at least one task field to update',
+  });
+
+export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
