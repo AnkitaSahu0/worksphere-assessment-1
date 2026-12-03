@@ -58,7 +58,7 @@ describe('WorkSphere Core API — Auth, RBAC, Validation & Tenant Isolation', ()
 
   it('handles wrong password safely without leaking account metadata (failure path)', async () => {
     const res = await request(app).post('/api/v1/auth/login').send({
-      email: 'owner@acme.io',
+      email: 'owner@bharatcloud.in',
       password: 'WrongPassword!99',
     });
     expect(res.status).toBe(401);
@@ -66,7 +66,7 @@ describe('WorkSphere Core API — Auth, RBAC, Validation & Tenant Isolation', ()
   });
 
   it('rotates refresh tokens and blocks reuse of revoked tokens (failure path)', async () => {
-    const session = await signIn('owner@acme.io');
+    const session = await signIn('owner@bharatcloud.in');
 
     const refreshed = await request(app)
       .post('/api/v1/auth/refresh')
@@ -89,9 +89,9 @@ describe('WorkSphere Core API — Auth, RBAC, Validation & Tenant Isolation', ()
   });
 
   it('enforces RBAC across platform admin, org owner, project manager, and team member', async () => {
-    const member = await signIn('member@acme.io');
-    const pm = await signIn('pm@acme.io');
-    const owner = await signIn('owner@acme.io');
+    const member = await signIn('member@bharatcloud.in');
+    const pm = await signIn('pm@bharatcloud.in');
+    const owner = await signIn('owner@bharatcloud.in');
     const platformAdmin = await signIn('admin@worksphere.io');
 
     // Team member cannot access platform admin routes
@@ -110,7 +110,7 @@ describe('WorkSphere Core API — Auth, RBAC, Validation & Tenant Isolation', ()
         name: 'Unauthorized Project',
         description: '',
         status: 'active',
-        leadUserId: 'usr-acme-pm-001',
+        leadUserId: 'usr-bharat-pm-001',
         targetDate: '2027-01-10',
       });
     expect(memberCreateProj.status).toBe(403);
@@ -119,8 +119,8 @@ describe('WorkSphere Core API — Auth, RBAC, Validation & Tenant Isolation', ()
       .post('/api/v1/org/invitations')
       .set('Authorization', `Bearer ${pm.accessToken}`)
       .send({
-        email: 'new.hire@acme.io',
-        fullName: 'New Hire',
+        email: 'pooja.kulkarni@bharatcloud.in',
+        fullName: 'Pooja Kulkarni',
         role: 'team_member',
       });
     expect(pmInviteRes.status).toBe(403);
@@ -130,8 +130,8 @@ describe('WorkSphere Core API — Auth, RBAC, Validation & Tenant Isolation', ()
       .post('/api/v1/org/invitations')
       .set('Authorization', `Bearer ${owner.accessToken}`)
       .send({
-        email: 'new.hire@acme.io',
-        fullName: 'New Hire',
+        email: 'pooja.kulkarni@bharatcloud.in',
+        fullName: 'Pooja Kulkarni',
         role: 'team_member',
       });
     expect(ownerInviteRes.status).toBe(201);
@@ -142,42 +142,42 @@ describe('WorkSphere Core API — Auth, RBAC, Validation & Tenant Isolation', ()
       .post('/api/v1/platform/organizations')
       .set('Authorization', `Bearer ${platformAdmin.accessToken}`)
       .send({
-        name: 'Vanguard Logistics',
-        slug: 'vanguard-logistics',
+        name: 'Suryadev Logistics',
+        slug: 'suryadev-logistics',
         plan: 'enterprise',
-        ownerEmail: 'ops@vanguard.io',
-        ownerName: 'Liam Novak',
+        ownerEmail: 'nikhil@suryadev.in',
+        ownerName: 'Nikhil Kapoor',
       });
     expect(createOrgRes.status).toBe(201);
-    expect(createOrgRes.body.data.slug).toBe('vanguard-logistics');
+    expect(createOrgRes.body.data.slug).toBe('suryadev-logistics');
   });
 
-  it('strictly isolates tenant data between Acme Cloud and Northstar BioLabs', async () => {
-    const acmeOwner = await signIn('owner@acme.io');
-    const nsOwner = await signIn('owner@northstar.io');
+  it('strictly isolates tenant data between BharatCloud Tech and Nakshatra Health', async () => {
+    const bharatOwner = await signIn('owner@bharatcloud.in');
+    const nakOwner = await signIn('owner@nakshatra.in');
 
-    // Acme owner sees only Acme projects, never Northstar's LIMS project
-    const acmeProjects = await request(app)
+    // BharatCloud owner sees only BharatCloud projects, never Nakshatra Health projects
+    const bharatProjects = await request(app)
       .get('/api/v1/projects')
-      .set('Authorization', `Bearer ${acmeOwner.accessToken}`);
-    expect(acmeProjects.status).toBe(200);
+      .set('Authorization', `Bearer ${bharatOwner.accessToken}`);
+    expect(bharatProjects.status).toBe(200);
     expect(
-      acmeProjects.body.data.some((p: { id: string }) => p.id === 'prj-ns-001'),
+      bharatProjects.body.data.some((p: { id: string }) => p.id === 'prj-nak-001'),
     ).toBe(false);
 
     // Direct cross-tenant lookup is explicitly blocked with 403 TENANT_FORBIDDEN
     const crossTenantGet = await request(app)
-      .get('/api/v1/projects/prj-ns-001')
-      .set('Authorization', `Bearer ${acmeOwner.accessToken}`);
+      .get('/api/v1/projects/prj-nak-001')
+      .set('Authorization', `Bearer ${bharatOwner.accessToken}`);
     expect(crossTenantGet.status).toBe(403);
     expect(crossTenantGet.body.error.code).toBe('TENANT_FORBIDDEN');
 
-    // Northstar owner attempting to create a task inside Acme's project is blocked
+    // Nakshatra owner attempting to create a task inside BharatCloud's project is blocked
     const crossTenantTask = await request(app)
       .post('/api/v1/tasks')
-      .set('Authorization', `Bearer ${nsOwner.accessToken}`)
+      .set('Authorization', `Bearer ${nakOwner.accessToken}`)
       .send({
-        projectId: 'prj-acme-001',
+        projectId: 'prj-bharat-001',
         title: 'Cross-tenant write attempt',
         description: '',
         status: 'todo',
@@ -189,27 +189,27 @@ describe('WorkSphere Core API — Auth, RBAC, Validation & Tenant Isolation', ()
   });
 
   it('restricts team members to status/description updates on their own assigned tasks only', async () => {
-    const priya = await signIn('member@acme.io'); // usr-acme-member-001
+    const priya = await signIn('member@bharatcloud.in'); // usr-bharat-member-001
 
-    // tsk-acme-001 is assigned to Priya -> status update succeeds
+    // tsk-bharat-001 is assigned to Priya -> status update succeeds
     const validUpdate = await request(app)
-      .patch('/api/v1/tasks/tsk-acme-001')
+      .patch('/api/v1/tasks/tsk-bharat-001')
       .set('Authorization', `Bearer ${priya.accessToken}`)
       .send({ status: 'in_review' });
     expect(validUpdate.status).toBe(200);
     expect(validUpdate.body.data.status).toBe('in_review');
 
-    // tsk-acme-001 priority edit by team_member is rejected
+    // tsk-bharat-001 priority edit by team_member is rejected
     const forbiddenField = await request(app)
-      .patch('/api/v1/tasks/tsk-acme-001')
+      .patch('/api/v1/tasks/tsk-bharat-001')
       .set('Authorization', `Bearer ${priya.accessToken}`)
       .send({ priority: 'low' });
     expect(forbiddenField.status).toBe(403);
     expect(forbiddenField.body.error.code).toBe('ROLE_FIELD_FORBIDDEN');
 
-    // tsk-acme-002 is assigned to Lucas -> Priya cannot modify it
+    // tsk-bharat-002 is assigned to Rohan -> Priya cannot modify it
     const otherMemberTask = await request(app)
-      .patch('/api/v1/tasks/tsk-acme-002')
+      .patch('/api/v1/tasks/tsk-bharat-002')
       .set('Authorization', `Bearer ${priya.accessToken}`)
       .send({ status: 'done' });
     expect(otherMemberTask.status).toBe(403);
@@ -219,13 +219,13 @@ describe('WorkSphere Core API — Auth, RBAC, Validation & Tenant Isolation', ()
   it('blocks suspended organization users from signing in or mutating resources', async () => {
     const platformAdmin = await signIn('admin@worksphere.io');
     const suspendRes = await request(app)
-      .patch('/api/v1/platform/organizations/org-northstar-002/status')
+      .patch('/api/v1/platform/organizations/org-nakshatra-002/status')
       .set('Authorization', `Bearer ${platformAdmin.accessToken}`)
       .send({ status: 'suspended' });
     expect(suspendRes.status).toBe(200);
 
     const loginSuspended = await request(app).post('/api/v1/auth/login').send({
-      email: 'owner@northstar.io',
+      email: 'owner@nakshatra.in',
       password: 'WorkSphere!2026',
     });
     expect(loginSuspended.status).toBe(403);

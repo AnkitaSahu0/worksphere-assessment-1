@@ -377,7 +377,7 @@ export function DeliveryWorkspaceClient({
             open={projectModalOpen}
             onClose={() => setProjectModalOpen(false)}
             title="Create project"
-            description="Projects are strictly scoped to your current organization."
+            description="Create a new project for your organization team."
           >
             <CreateProjectForm
               members={members}
@@ -391,8 +391,8 @@ export function DeliveryWorkspaceClient({
           <Modal
             open={taskModalOpen}
             onClose={() => setTaskModalOpen(false)}
-            title="Create delivery task"
-            description="Assign work items to members within your organization."
+            title="Create task"
+            description="Assign a task and due date to a member of your team."
           >
             <CreateTaskForm
               projects={projects}

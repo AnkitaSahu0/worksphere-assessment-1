@@ -65,7 +65,7 @@ export function CreateOrganizationForm({
         <input
           id="org-name"
           type="text"
-          placeholder="e.g. Meridian Robotics"
+          placeholder="e.g. Suryadev Logistics"
           className={`${inputClassName} ${errors.name ? inputErrorClassName : ''}`}
           {...register('name')}
         />
@@ -82,7 +82,7 @@ export function CreateOrganizationForm({
           <input
             id="org-slug"
             type="text"
-            placeholder="meridian-robotics"
+            placeholder="suryadev-logistics"
             className={`${inputClassName} font-mono ${errors.slug ? inputErrorClassName : ''}`}
             {...register('slug')}
           />
@@ -113,7 +113,7 @@ export function CreateOrganizationForm({
           <input
             id="owner-name"
             type="text"
-            placeholder="Jordan Vance"
+            placeholder="Nikhil Kapoor"
             className={`${inputClassName} ${errors.ownerName ? inputErrorClassName : ''}`}
             {...register('ownerName')}
           />
@@ -128,7 +128,7 @@ export function CreateOrganizationForm({
           <input
             id="owner-email"
             type="email"
-            placeholder="jordan@meridian.io"
+            placeholder="nikhil@suryadev.in"
             className={`${inputClassName} ${errors.ownerEmail ? inputErrorClassName : ''}`}
             {...register('ownerEmail')}
           />

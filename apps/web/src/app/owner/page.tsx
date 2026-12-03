@@ -21,10 +21,10 @@ export default async function OwnerOverviewPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-            {user.organizationName} — Owner Console
+            {user.organizationName} — Workspace Overview
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Tenant administration, membership governance, and cross-project delivery posture.
+            Overview of your team members, active projects, pending invitations, and task progress.
           </p>
         </div>
         <div className="flex gap-2">
@@ -44,13 +44,13 @@ export default async function OwnerOverviewPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricCard label="Active Members" value={members.length} subtext="Scoped to this tenant" />
+        <MetricCard label="Active Members" value={members.length} subtext="People in your organization" />
         <MetricCard
           label="Pending Invitations"
           value={pendingInvites.length}
-          subtext="Awaiting acceptance"
+          subtext="Waiting to accept"
         />
-        <MetricCard label="Projects" value={projects.length} subtext="Active portfolio" />
+        <MetricCard label="Projects" value={projects.length} subtext="Ongoing and planned" />
         <MetricCard
           label="Open Tasks"
           value={tasks.filter((t) => t.status !== 'done').length}

@@ -140,7 +140,7 @@ export function RoleShell({
 
       <div className="border-b border-slate-200 bg-slate-50/70 px-4 py-3">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          Tenant Scope
+          Organization
         </p>
         <p className="mt-0.5 truncate text-sm font-semibold text-slate-900">
           {user.organizationName ?? 'Platform-Wide'}

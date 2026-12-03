@@ -22,11 +22,11 @@ export default async function LoginPage() {
               <span className="text-base font-semibold tracking-tight">WorkSphere</span>
             </div>
             <h1 className="mt-8 text-2xl font-semibold tracking-tight text-white">
-              Multi-tenant work management with enforced boundaries.
+              Plan projects, assign tasks, and track team delivery in one place.
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-slate-300">
-              Sign in to access your organization&apos;s projects, tasks, member administration,
-              and compliance audit trail.
+              Sign in to view your organization&apos;s projects, tasks, team members, and activity
+              reports.
             </p>
           </div>
 
@@ -34,28 +34,28 @@ export default async function LoginPage() {
             <div className="flex items-start gap-3">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" aria-hidden="true" />
               <div>
-                <dt className="font-semibold text-white">Strict tenant isolation</dt>
+                <dt className="font-semibold text-white">Private organization workspaces</dt>
                 <dd className="text-slate-400">
-                  Every API query and mutation is scoped by organization ID on the Express server.
+                  Each company sees only its own users, projects, tasks, and activity logs.
                 </dd>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <Layers className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" aria-hidden="true" />
               <div>
-                <dt className="font-semibold text-white">Role-dedicated layouts</dt>
+                <dt className="font-semibold text-white">Role-specific views</dt>
                 <dd className="text-slate-400">
-                  Tailored Next.js App Router workspaces for Platform Admins, Owners, Managers,
-                  Members, and Auditors.
+                  Dedicated layouts for Platform Admins, Organization Owners, Project Managers,
+                  Team Members, and Auditors.
                 </dd>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <Lock className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" aria-hidden="true" />
               <div>
-                <dt className="font-semibold text-white">Rotating HttpOnly sessions</dt>
+                <dt className="font-semibold text-white">Protected access</dt>
                 <dd className="text-slate-400">
-                  Short-lived JWT access tokens paired with database-backed refresh revocation.
+                  Every action is verified by the backend according to your assigned role.
                 </dd>
               </div>
             </div>
@@ -66,7 +66,7 @@ export default async function LoginPage() {
           <div className="mb-6">
             <h2 className="text-xl font-semibold tracking-tight text-slate-900">Sign in</h2>
             <p className="mt-1 text-sm text-slate-500">
-              Use your WorkSphere account or select a seeded evaluation persona below.
+              Enter your work email or choose one of the demo accounts below to explore each role.
             </p>
           </div>
           <LoginForm />

@@ -28,40 +28,40 @@ interface DemoAccount {
 
 const DEMO_ACCOUNTS: DemoAccount[] = [
   {
-    label: 'Tariq Al-Mansoor',
+    label: 'Rajesh Sharma',
     role: 'Platform Admin',
     org: 'Global',
     email: 'admin@worksphere.io',
   },
   {
-    label: 'Elena Rostova',
+    label: 'Ananya Iyer',
     role: 'Organization Owner',
-    org: 'Acme Cloud',
-    email: 'owner@acme.io',
+    org: 'BharatCloud Tech',
+    email: 'owner@bharatcloud.in',
   },
   {
-    label: 'Marcus Vance',
+    label: 'Vikram Deshmukh',
     role: 'Project Manager',
-    org: 'Acme Cloud',
-    email: 'pm@acme.io',
+    org: 'BharatCloud Tech',
+    email: 'pm@bharatcloud.in',
   },
   {
     label: 'Priya Nair',
     role: 'Team Member',
-    org: 'Acme Cloud',
-    email: 'member@acme.io',
+    org: 'BharatCloud Tech',
+    email: 'member@bharatcloud.in',
   },
   {
-    label: 'David Chen',
+    label: 'Siddharth Verma',
     role: 'Auditor',
-    org: 'Acme Cloud',
-    email: 'auditor@acme.io',
+    org: 'BharatCloud Tech',
+    email: 'auditor@bharatcloud.in',
   },
   {
-    label: 'Claire Bennett',
+    label: 'Kavita Joshi',
     role: 'Organization Owner',
-    org: 'Northstar BioLabs',
-    email: 'owner@northstar.io',
+    org: 'Nakshatra Health',
+    email: 'owner@nakshatra.in',
   },
 ];
 
@@ -145,12 +145,12 @@ export function LoginForm() {
       <div className="border-t border-slate-200 pt-5">
         <div className="flex items-center justify-between">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Evaluation Credentials
+            Quick Demo Accounts
           </p>
-          <span className="font-mono text-[11px] text-slate-400">PW: WorkSphere!2026</span>
+          <span className="font-mono text-[11px] text-slate-400">Password: WorkSphere!2026</span>
         </div>
         <p className="mt-1 text-xs text-slate-500">
-          Select a seeded persona to populate credentials and authenticate against the Express API.
+          Click any user below to auto-fill their email and password.
         </p>
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {DEMO_ACCOUNTS.map((acct) => (
@@ -160,7 +160,9 @@ export function LoginForm() {
               onClick={() => fillDemoAccount(acct.email)}
               className="flex flex-col rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40 focus-visible:outline-2 focus-visible:outline-blue-600"
             >
-              <span className="text-xs font-semibold text-slate-900">{acct.role}</span>
+              <span className="text-xs font-semibold text-slate-900">
+                {acct.label} · {acct.role}
+              </span>
               <span className="text-[11px] text-slate-500">
                 {acct.org} · {acct.email}
               </span>

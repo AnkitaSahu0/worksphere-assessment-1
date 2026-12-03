@@ -90,7 +90,7 @@ export function CreateTaskForm({
         <input
           id="task-title"
           type="text"
-          placeholder="e.g. Add rate limiting on token refresh endpoint"
+          placeholder="e.g. Review client feedback form layout"
           aria-invalid={Boolean(errors.title)}
           aria-describedby={errors.title ? 'task-title-error' : undefined}
           className={`${inputClassName} ${errors.title ? inputErrorClassName : ''}`}
@@ -102,7 +102,7 @@ export function CreateTaskForm({
         <textarea
           id="task-description"
           rows={2}
-          placeholder="Acceptance notes or implementation context..."
+          placeholder="Add helpful instructions or checklist items for the assignee..."
           className={`${inputClassName} ${errors.description ? inputErrorClassName : ''}`}
           {...register('description')}
         />

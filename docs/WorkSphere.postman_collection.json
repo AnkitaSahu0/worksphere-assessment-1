@@ -53,7 +53,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"owner@acme.io\",\n  \"password\": \"WorkSphere!2026\"\n}"
+              "raw": "{\n  \"email\": \"owner@bharatcloud.in\",\n  \"password\": \"WorkSphere!2026\"\n}"
             },
             "url": "{{baseUrl}}/auth/login"
           }
@@ -113,7 +113,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"projectKey\": \"SEC\",\n  \"name\": \"Automated Key Rotation\",\n  \"description\": \"Tenant-isolated KMS key rotation pipeline.\",\n  \"status\": \"planning\",\n  \"leadUserId\": \"usr-acme-pm-001\",\n  \"targetDate\": \"2027-02-15\"\n}"
+              "raw": "{\n  \"projectKey\": \"MKT\",\n  \"name\": \"Annual Partner Onboarding\",\n  \"description\": \"Standardize onboarding tasks and weekly check-ins for new client partners.\",\n  \"status\": \"planning\",\n  \"leadUserId\": \"usr-bharat-pm-001\",\n  \"targetDate\": \"2027-02-15\"\n}"
             },
             "url": "{{baseUrl}}/projects"
           }

@@ -83,7 +83,7 @@ export function OwnerMembersClient({
             Team &amp; Invitations
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Manage organization access roles and pending user invitations within your tenant.
+            Manage team member roles and send or cancel invitations for your organization.
           </p>
         </div>
         <button

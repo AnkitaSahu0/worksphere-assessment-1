@@ -74,7 +74,7 @@ export function CreateProjectForm({
           <input
             id="project-key"
             type="text"
-            placeholder="AUTH"
+            placeholder="MKT"
             aria-invalid={Boolean(errors.projectKey)}
             aria-describedby={errors.projectKey ? 'project-key-error' : undefined}
             className={`${inputClassName} font-mono uppercase ${
@@ -89,7 +89,7 @@ export function CreateProjectForm({
             <input
               id="project-name"
               type="text"
-              placeholder="e.g. SSO Enforcement Rollout"
+              placeholder="e.g. Annual Partner Onboarding"
               aria-invalid={Boolean(errors.name)}
               aria-describedby={errors.name ? 'project-name-error' : undefined}
               className={`${inputClassName} ${errors.name ? inputErrorClassName : ''}`}
@@ -107,7 +107,7 @@ export function CreateProjectForm({
         <textarea
           id="project-description"
           rows={3}
-          placeholder="Outline delivery milestones and tenant scope..."
+          placeholder="Describe the project goals, team deliverables, and timeline..."
           className={`${inputClassName} ${errors.description ? inputErrorClassName : ''}`}
           {...register('description')}
         />

@@ -68,7 +68,7 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
     );
 
     renderWithQuery(<LoginForm />);
-    await user.type(screen.getByLabelText(/work email/i), 'owner@acme.io');
+    await user.type(screen.getByLabelText(/work email/i), 'owner@bharatcloud.in');
     await user.type(screen.getByLabelText(/password/i), 'WrongPass123');
     await user.click(screen.getByRole('button', { name: /sign in to workspace/i }));
 
@@ -80,12 +80,12 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
           user: {
             id: 'usr-1',
             role: 'organization_owner',
-            email: 'owner@acme.io',
-            fullName: 'Elena Rostova',
+            email: 'owner@bharatcloud.in',
+            fullName: 'Ananya Iyer',
             organizationId: 'org-1',
-            organizationName: 'Acme Cloud Systems',
-            organizationSlug: 'acme-cloud',
-            jobTitle: 'VP Engineering',
+            organizationName: 'BharatCloud Tech',
+            organizationSlug: 'bharatcloud',
+            jobTitle: 'Head of Operations',
           },
         },
         requestId: 'req-2',
@@ -106,12 +106,12 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
     const mockUser: AuthUser = {
       id: 'usr-pm',
       organizationId: 'org-1',
-      organizationName: 'Acme Cloud Systems',
-      organizationSlug: 'acme-cloud',
-      email: 'pm@acme.io',
-      fullName: 'Marcus Vance',
+      organizationName: 'BharatCloud Tech',
+      organizationSlug: 'bharatcloud',
+      email: 'pm@bharatcloud.in',
+      fullName: 'Vikram Deshmukh',
       role: 'project_manager',
-      jobTitle: 'Technical Program Manager',
+      jobTitle: 'Project Delivery Manager',
     };
 
     renderWithQuery(
@@ -128,7 +128,7 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
 
     expect(screen.getByRole('link', { name: /skip to main content/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /projects/i })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getAllByText('Acme Cloud Systems').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('BharatCloud Tech').length).toBeGreaterThan(0);
 
     const openBtn = screen.getByRole('button', { name: /open navigation menu/i });
     expect(openBtn).toHaveAttribute('aria-expanded', 'false');
@@ -142,11 +142,11 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
       {
         id: 'usr-pm',
         organizationId: 'org-1',
-        email: 'pm@acme.io',
-        fullName: 'Marcus Vance',
+        email: 'pm@bharatcloud.in',
+        fullName: 'Vikram Deshmukh',
         role: 'project_manager',
         status: 'active',
-        jobTitle: 'TPM',
+        jobTitle: 'Project Delivery Manager',
         createdAt: '2026-10-01T00:00:00.000Z',
       },
     ];
@@ -155,7 +155,7 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
       mockJsonResponse(409, {
         error: {
           code: 'PROJECT_KEY_EXISTS',
-          message: "Project key 'CORE' already exists in this organization",
+          message: "Project key 'WEB' already exists in this organization",
           requestId: 'req-9',
         },
       }),
@@ -163,12 +163,12 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
 
     renderWithQuery(<CreateProjectForm members={members} onSuccess={jest.fn()} />);
 
-    await user.type(screen.getByLabelText(/project key/i), 'CORE');
+    await user.type(screen.getByLabelText(/project key/i), 'WEB');
     await user.type(screen.getByLabelText(/project name/i), 'Duplicate Key Test');
     await user.click(screen.getByRole('button', { name: /create project/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /project key 'CORE' already exists/i,
+      /project key 'WEB' already exists/i,
     );
   });
 
@@ -179,16 +179,16 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
         id: 'tsk-1',
         organizationId: 'org-1',
         projectId: 'prj-1',
-        projectKey: 'CORE',
-        projectName: 'Gateway Migration',
-        title: 'Verify token rotation',
-        description: 'Check cookie rotation',
+        projectKey: 'WEB',
+        projectName: 'Customer Portal Redesign',
+        title: 'Create responsive mobile navigation menu',
+        description: 'Check phone and tablet menu drawer',
         status: 'todo',
         priority: 'high',
         assigneeId: 'usr-priya',
         assigneeName: 'Priya Nair',
         dueDate: '2026-12-10',
-        createdByName: 'Marcus Vance',
+        createdByName: 'Vikram Deshmukh',
         createdAt: '2026-11-01T00:00:00.000Z',
         updatedAt: '2026-11-01T00:00:00.000Z',
       },
@@ -207,7 +207,7 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
 
     renderWithQuery(<MemberWorkspaceClient initialTasks={tasks} userId="usr-priya" />);
 
-    const select = screen.getByLabelText(/status for verify token rotation/i);
+    const select = screen.getByLabelText(/status for create responsive mobile navigation menu/i);
     await user.selectOptions(select, 'in_progress');
 
     await waitFor(() => {

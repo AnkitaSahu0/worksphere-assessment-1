@@ -62,7 +62,7 @@ export function InviteMemberForm({
         <input
           id="invite-name"
           type="text"
-          placeholder="e.g. Nadia Kowalski"
+          placeholder="e.g. Pooja Kulkarni"
           aria-invalid={Boolean(errors.fullName)}
           aria-describedby={errors.fullName ? 'invite-name-error' : undefined}
           className={`${inputClassName} ${errors.fullName ? inputErrorClassName : ''}`}
@@ -75,7 +75,7 @@ export function InviteMemberForm({
           <input
             id="invite-email"
             type="email"
-            placeholder="nadia@company.com"
+            placeholder="pooja@bharatcloud.in"
             aria-invalid={Boolean(errors.email)}
             aria-describedby={errors.email ? 'invite-email-error' : undefined}
             className={`${inputClassName} ${errors.email ? inputErrorClassName : ''}`}

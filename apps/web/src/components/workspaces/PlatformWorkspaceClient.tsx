@@ -69,8 +69,7 @@ export function PlatformWorkspaceClient({
             Platform Control Plane
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Provision tenant organizations, monitor platform capacity, and enforce tenant access
-            status.
+            Add new client organizations, view platform usage, and manage organization access.
           </p>
         </div>
         <button
@@ -79,7 +78,7 @@ export function PlatformWorkspaceClient({
           className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-blue-700"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Provision organization</span>
+          <span>Add organization</span>
         </button>
       </div>
 
@@ -93,21 +92,21 @@ export function PlatformWorkspaceClient({
           icon={<Building2 className="h-4 w-4" aria-hidden="true" />}
         />
         <MetricCard
-          label="Provisioned Users"
+          label="Team Members"
           value={summary.totalUsers}
-          subtext="Across all tenant workspaces"
+          subtext="Across all organizations"
           icon={<Users className="h-4 w-4" aria-hidden="true" />}
         />
         <MetricCard
           label="Total Projects"
           value={summary.totalProjects}
-          subtext="Tenant-isolated project records"
+          subtext="Active and planned projects"
           icon={<FolderKanban className="h-4 w-4" aria-hidden="true" />}
         />
         <MetricCard
-          label="Tracked Tasks"
+          label="Total Tasks"
           value={summary.totalTasks}
-          subtext="Active workload items"
+          subtext="Tasks across all teams"
           icon={<ShieldCheck className="h-4 w-4" aria-hidden="true" />}
         />
       </div>
@@ -115,10 +114,10 @@ export function PlatformWorkspaceClient({
       <section aria-labelledby="orgs-heading" className="rounded-xl border border-slate-200 bg-white">
         <div className="border-b border-slate-200 px-5 py-4">
           <h2 id="orgs-heading" className="text-sm font-semibold text-slate-900">
-            Tenant Organizations
+            Client Organizations
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Suspending an organization immediately blocks member sign-in and API mutations.
+            Suspending an organization pauses access for all users in that company.
           </p>
         </div>
 
@@ -190,8 +189,8 @@ export function PlatformWorkspaceClient({
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Provision new organization"
-        description="Creates an isolated tenant workspace and seeds its initial Organization Owner."
+        title="Add new organization"
+        description="Creates a separate company workspace and assigns its first Organization Owner."
       >
         <CreateOrganizationForm
           onSuccess={() => {

@@ -14,7 +14,7 @@ Per the assessment guidelines (*"A partial or mocked implementation must be clea
   - Express `/api/v1` REST API with JWT access tokens, rotating database-backed refresh tokens (`HttpOnly` cookies + `Bearer` header support), RBAC permission middleware, tenant isolation, structured JSON logging, `X-Request-Id` correlation, `/api/v1/health` & `/api/v1/ready`, and OpenAPI/Swagger UI (`/api/docs`).
 - **Database persistence trade-off for zero-config local evaluation**:
   - The production PostgreSQL schema (`db/postgres/001_init.sql`) and `docker-compose.yml` (PostgreSQL 16 + Redis 7) are included in the repository.
-  - For immediate local evaluation without requiring a running PostgreSQL daemon, the Express API defaults to `DB_DRIVER=sqlite` using Node.js 24's built-in `node:sqlite` (`DatabaseSync`) with foreign keys, check constraints, transactions, and deterministic seed data across two isolated tenants (**Acme Cloud Systems** and **Northstar BioLabs**).
+  - For immediate local evaluation without requiring a running PostgreSQL daemon, the Express API defaults to `DB_DRIVER=sqlite` using Node.js 24's built-in `node:sqlite` (`DatabaseSync`) with foreign keys, check constraints, transactions, and deterministic seed data across two isolated tenants (**BharatCloud Tech** and **Nakshatra Health**).
 - **Deferred to subsequent assessments (not implemented here)**:
   - Python/FastAPI analytics microservice, BullMQ/Redis background job workers, and webhook integrations belong to later mandatory assessments in the 15-assessment sequence.
 
@@ -73,16 +73,16 @@ npm run dev
 
 All seeded accounts share the development password `WorkSphere!2026`. You can also click any persona card on `/login` to populate credentials.
 
-| Role | Tenant Organization | Email | Default Route |
-| --- | --- | --- | --- |
-| **Platform Administrator** | Platform-Wide (Global) | `admin@worksphere.io` | `/platform` |
-| **Organization Owner** | Acme Cloud Systems | `owner@acme.io` | `/owner` |
-| **Project Manager** | Acme Cloud Systems | `pm@acme.io` | `/manager` |
-| **Team Member** | Acme Cloud Systems | `member@acme.io` | `/member` |
-| **Compliance Auditor** | Acme Cloud Systems | `auditor@acme.io` | `/auditor` |
-| **Organization Owner** | Northstar BioLabs | `owner@northstar.io` | `/owner` |
+| Role | Tenant Organization | Name | Email | Default Route |
+| --- | --- | --- | --- | --- |
+| **Platform Administrator** | Platform-Wide (Global) | Rajesh Sharma | `admin@worksphere.io` | `/platform` |
+| **Organization Owner** | BharatCloud Tech | Ananya Iyer | `owner@bharatcloud.in` | `/owner` |
+| **Project Manager** | BharatCloud Tech | Vikram Deshmukh | `pm@bharatcloud.in` | `/manager` |
+| **Team Member** | BharatCloud Tech | Priya Nair | `member@bharatcloud.in` | `/member` |
+| **Compliance Auditor** | BharatCloud Tech | Siddharth Verma | `auditor@bharatcloud.in` | `/auditor` |
+| **Organization Owner** | Nakshatra Health | Kavita Joshi | `owner@nakshatra.in` | `/owner` |
 
-> **Tenant Isolation Verification**: Sign in as `owner@acme.io` and compare visible projects (`CORE`, `OBS`, `BILL`) with `owner@northstar.io` (`LIMS`). Cross-tenant lookups or mutations are rejected by Express with `403 TENANT_FORBIDDEN`.
+> **Tenant Isolation Verification**: Sign in as `owner@bharatcloud.in` and compare visible projects (`WEB`, `OPS`, `RPT`) with `owner@nakshatra.in` (`CLINIC`). Cross-tenant lookups or mutations are rejected by Express with `403 TENANT_FORBIDDEN`.
 
 ---
 
