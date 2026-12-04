@@ -181,13 +181,13 @@ export function TeamsWorkspaceClient({
                     team.members.map((m) => (
                       <li
                         key={m.id}
-                        className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
                       >
-                        <div>
-                          <p className="font-medium text-slate-900">{m.fullName}</p>
-                          <p className="text-[11px] text-slate-500">{m.email}</p>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium text-slate-900">{m.fullName}</p>
+                          <p className="truncate text-[11px] text-slate-500">{m.email}</p>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex shrink-0 items-center gap-2">
                           <RoleBadge role={m.role} />
                           {canManage && (
                             <button
@@ -209,14 +209,14 @@ export function TeamsWorkspaceClient({
               </div>
 
               {canManage && availableToAdd.length > 0 && (
-                <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-3">
+                <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
                   <select
                     aria-label={`Add member to ${team.name}`}
                     value={chosenId}
                     onChange={(e) =>
                       setSelectedAddMember((prev) => ({ ...prev, [team.id]: e.target.value }))
                     }
-                    className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+                    className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 sm:flex-1"
                   >
                     {availableToAdd.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -228,7 +228,7 @@ export function TeamsWorkspaceClient({
                     type="button"
                     disabled={!chosenId || addMemberMutation.isPending}
                     onClick={() => addMemberMutation.mutate({ teamId: team.id, userId: chosenId })}
-                    className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50"
+                    className="w-full shrink-0 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50 sm:w-auto"
                   >
                     Add member
                   </button>

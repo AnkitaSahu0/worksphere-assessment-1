@@ -1,5 +1,6 @@
 import {
   hasPermission,
+  ROLE_HOME_ROUTE,
   type AnalyticsSummaryDto,
   type BackgroundJobDto,
   type NotificationDto,
@@ -10,6 +11,7 @@ import {
 } from '@worksphere/shared';
 import { requireServerRole } from '@/lib/auth-guard';
 import { serverFetch } from '@/lib/server-api';
+import { RoleShell, type RoleNavItem } from '@/components/layout/RoleShell';
 import { OperationsWorkspaceClient } from '@/components/workspaces/OperationsWorkspaceClient';
 
 export default async function OperationsPage() {
@@ -36,8 +38,14 @@ export default async function OperationsPage() {
       : Promise.resolve(null),
   ]);
 
+  const navItems: RoleNavItem[] = [
+    { href: ROLE_HOME_ROUTE[user.role], label: 'Back to Workspace', icon: 'dashboard' },
+    { href: '/operations', label: 'Analytics & Ops', icon: 'activity' },
+    { href: '/security', label: 'Security & Sessions', icon: 'audit' },
+  ];
+
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <RoleShell user={user} navItems={navItems}>
       <OperationsWorkspaceClient
         user={user}
         initialAnalytics={analytics}
@@ -45,6 +53,6 @@ export default async function OperationsPage() {
         initialNotifications={notifications}
         initialIntegrations={integrations}
       />
-    </main>
+    </RoleShell>
   );
 }
