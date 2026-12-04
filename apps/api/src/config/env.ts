@@ -18,6 +18,7 @@ export interface AppConfig {
   analyticsServiceKey: string;
   webhookSigningSecret: string;
   storageSigningSecret: string;
+  workerPollMs: number;
 }
 
 export function loadConfig(): AppConfig {
@@ -50,5 +51,26 @@ export function loadConfig(): AppConfig {
       process.env.WEBHOOK_SIGNING_SECRET ?? 'dev-only-worksphere-webhook-signing-secret-2026',
     storageSigningSecret:
       process.env.STORAGE_SIGNING_SECRET ?? 'dev-only-worksphere-storage-signing-secret-2026',
+    workerPollMs: Math.max(500, Number(process.env.WORKER_POLL_MS ?? 5000)),
   };
+}
+
+export function validateRuntimeConfig(config: AppConfig): string[] {
+  const issues: string[] = [];
+  if (config.port <= 0 || config.port > 65535 || !Number.isInteger(config.port)) {
+    issues.push('API_PORT must be a valid TCP port (1-65535)');
+  }
+  const secretPairs: Array<[string, string]> = [
+    ['JWT_ACCESS_SECRET', config.jwtAccessSecret],
+    ['JWT_REFRESH_SECRET', config.jwtRefreshSecret],
+    ['WEBHOOK_SIGNING_SECRET', config.webhookSigningSecret],
+    ['STORAGE_SIGNING_SECRET', config.storageSigningSecret],
+    ['ANALYTICS_SERVICE_KEY', config.analyticsServiceKey],
+  ];
+  for (const [name, value] of secretPairs) {
+    if (value.length < 24 || value.includes('dev-only') || value.includes('replace-with')) {
+      issues.push(`${name} must be a non-default secret of at least 24 characters in strict mode`);
+    }
+  }
+  return issues;
 }
