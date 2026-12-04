@@ -1,0 +1,6 @@
+organization_id,project_key,task_id,title,assignee_email,status,priority,event_type,due_date,occurred_at,cycle_hours
+org-bharat-001,WEB,tsk-101,Implement SSO header navigation,member@bharatcloud.in,done,high,task_completed,2026-12-01,2026-11-30T14:20:00Z,14.5
+org-bharat-001,WEB,tsk-102,Audit checkout contrast tokens,rohan@bharatcloud.in,in_progress,urgent,task_updated,2026-12-02,2026-12-04T09:15:00Z,
+org-bharat-001,CLOUD,tsk-103,Configure zero-downtime worker drains,pm@bharatcloud.in,in_review,high,task_updated,2026-12-03,2026-12-04T11:00:00Z,
+org-bharat-001,CLOUD,tsk-104,Write Terraform smoke check,member@bharatcloud.in,done,medium,task_completed,2026-12-10,2026-12-02T17:45:00Z,22.0
+org-nakshatra-002,TELE,tsk-201,Verify appointment reminder SMS template,member@nakshatra.in,todo,urgent,task_created,2026-12-01,2026-12-01T10:00:00Z,
