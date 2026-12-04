@@ -34,7 +34,11 @@ export function loadConfig(): AppConfig {
       process.env.JWT_REFRESH_SECRET ?? 'dev-only-worksphere-refresh-secret-key-2026',
     jwtAccessTtl: process.env.JWT_ACCESS_TTL ?? '15m',
     jwtRefreshTtlDays: Number(process.env.JWT_REFRESH_TTL_DAYS ?? 7),
-    sqlitePath: process.env.SQLITE_PATH ?? path.resolve(process.cwd(), 'data/worksphere.db'),
+    sqlitePath:
+      process.env.SQLITE_PATH ??
+      (process.env.VERCEL
+        ? '/tmp/worksphere.db'
+        : path.resolve(process.cwd(), 'data/worksphere.db')),
     cookieSecure: nodeEnv === 'production',
   };
 }

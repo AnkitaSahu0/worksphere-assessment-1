@@ -1,7 +1,6 @@
 import { cookies } from 'next/headers';
 import type { ApiSuccessEnvelope } from '@worksphere/shared';
-
-const INTERNAL_API = process.env.INTERNAL_API_URL ?? 'http://localhost:4000/api/v1';
+import { resolveInternalApiBaseUrl } from './embedded-api';
 
 export class ServerApiError extends Error {
   public readonly status: number;
@@ -15,13 +14,14 @@ export class ServerApiError extends Error {
 }
 
 export async function serverFetch<T>(path: string): Promise<T> {
+  const baseUrl = await resolveInternalApiBaseUrl();
   const cookieStore = await cookies();
   const cookieHeader = cookieStore
     .getAll()
     .map((c) => `${c.name}=${c.value}`)
     .join('; ');
 
-  const res = await fetch(`${INTERNAL_API}${path}`, {
+  const res = await fetch(`${baseUrl}${path}`, {
     method: 'GET',
     headers: {
       ...(cookieHeader ? { cookie: cookieHeader } : {}),
