@@ -40,7 +40,7 @@ describe('Assessment 03 — Data Model, Migrations, Constraints, Concurrency & A
 
   it('tracks schema migrations with checksums and ships matching PostgreSQL migration files', () => {
     const applied = getAppliedMigrations(db);
-    expect(applied.map((m) => m.version)).toEqual(['001', '002', '003']);
+    expect(applied.map((m) => m.version)).toEqual(['001', '002', '003', '004']);
 
     const pgMigrationsDir = path.resolve(__dirname, '../../../../db/postgres/migrations');
     const pgFiles = loadMigrationFiles(pgMigrationsDir);
@@ -48,6 +48,7 @@ describe('Assessment 03 — Data Model, Migrations, Constraints, Concurrency & A
       '001_initial_schema.sql',
       '002_attachments_concurrency_and_audit.sql',
       '003_auth_sessions_and_revocation.sql',
+      '004_queues_realtime_and_integrations.sql',
     ]);
 
     // Checksum mismatch detection prevents silent schema drift

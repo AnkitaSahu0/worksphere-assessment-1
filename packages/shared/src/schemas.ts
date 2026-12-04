@@ -285,3 +285,64 @@ export const changePasswordSchema = z
   });
 
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+export const JOB_TYPES = [
+  'notification.dispatch',
+  'reminder.overdue',
+  'analytics.snapshot',
+  'webhook.deliver',
+  'email.send',
+] as const;
+export type BackgroundJobType = (typeof JOB_TYPES)[number];
+
+export const enqueueJobSchema = z.object({
+  jobType: z.enum(JOB_TYPES),
+  payload: z.record(z.unknown()).default({}),
+  idempotencyKey: z.string().trim().min(3).max(120).optional(),
+  maxAttempts: z.number().int().min(1).max(10).default(3),
+  simulateFailure: z.boolean().optional(),
+});
+
+export type EnqueueJobInput = z.infer<typeof enqueueJobSchema>;
+
+export const sendEmailSchema = z.object({
+  recipientEmail: z.string().trim().email('Enter a valid recipient email'),
+  subject: z.string().trim().min(3, 'Subject must be at least 3 characters').max(140),
+  message: z.string().trim().min(5, 'Message must be at least 5 characters').max(2000),
+});
+
+export type SendEmailInput = z.infer<typeof sendEmailSchema>;
+
+export const registerWebhookSchema = z.object({
+  targetUrl: z
+    .string()
+    .trim()
+    .url('Enter a valid HTTPS or HTTP webhook URL')
+    .max(300),
+  eventTypes: z
+    .array(z.string().trim().min(2).max(60))
+    .min(1, 'Select at least one event type')
+    .default(['task.updated', 'project.updated']),
+});
+
+export type RegisterWebhookInput = z.infer<typeof registerWebhookSchema>;
+
+export const checkoutSubscriptionSchema = z.object({
+  plan: z.enum(['starter', 'growth', 'enterprise']),
+});
+
+export type CheckoutSubscriptionInput = z.infer<typeof checkoutSubscriptionSchema>;
+
+export const presignStorageSchema = z.object({
+  taskId: z.string().trim().min(1, 'Task ID is required'),
+  fileName: z
+    .string()
+    .trim()
+    .min(1, 'File name is required')
+    .max(180)
+    .regex(/^[a-zA-Z0-9._ -]+$/, 'File name contains unsupported characters'),
+  mimeType: z.enum(ALLOWED_ATTACHMENT_MIME_TYPES),
+});
+
+export type PresignStorageInput = z.infer<typeof presignStorageSchema>;
+

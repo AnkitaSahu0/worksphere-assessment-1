@@ -195,6 +195,128 @@ export interface AuthSessionDto {
   isCurrent: boolean;
 }
 
+export type JobStatus = 'pending' | 'processing' | 'completed' | 'dead_letter';
+
+export interface BackgroundJobDto {
+  id: string;
+  organizationId: string | null;
+  jobType: string;
+  payload: Record<string, unknown>;
+  status: JobStatus;
+  idempotencyKey: string | null;
+  attempts: number;
+  maxAttempts: number;
+  availableAt: string;
+  lockedBy: string | null;
+  lockedAt: string | null;
+  lastError: string | null;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationDto {
+  id: string;
+  organizationId: string;
+  userId: string;
+  title: string;
+  message: string;
+  eventType: string;
+  resourceType: string;
+  resourceId: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface OutboundEmailDto {
+  id: string;
+  organizationId: string | null;
+  recipientEmail: string;
+  subject: string;
+  bodyPreview: string;
+  provider: string;
+  providerMessageId: string | null;
+  status: 'queued' | 'sent' | 'failed';
+  createdAt: string;
+  sentAt: string | null;
+}
+
+export interface WebhookEndpointDto {
+  id: string;
+  organizationId: string;
+  targetUrl: string;
+  eventTypes: string[];
+  secretLast4: string;
+  status: 'active' | 'disabled';
+  createdAt: string;
+}
+
+export interface WebhookEventDto {
+  provider: string;
+  eventId: string;
+  organizationId: string | null;
+  eventType: string;
+  status: 'processed' | 'ignored';
+  receivedAt: string;
+}
+
+export interface SubscriptionDto {
+  organizationId: string;
+  provider: string;
+  providerCustomerId: string;
+  providerSubscriptionId: string;
+  plan: OrganizationPlan;
+  status: 'active' | 'past_due' | 'canceled';
+  currentPeriodEnd: string;
+  updatedAt: string;
+}
+
+export interface AnalyticsSummaryDto {
+  organizationId: string;
+  asOfDate: string;
+  source: 'fastapi' | 'local-fallback';
+  projectHealth: Array<{
+    project_id: string;
+    project_key: string;
+    name: string;
+    status: string;
+    total_tasks: number;
+    completed_tasks: number;
+    overdue_tasks: number;
+    urgent_open_tasks: number;
+    completion_pct: number;
+    health_rating: 'on_track' | 'at_risk' | 'critical';
+    risk_score: number;
+  }>;
+  workload: Array<{
+    assignee: string;
+    assigned_tasks: number;
+    open_tasks: number;
+    in_progress_tasks: number;
+    completed_tasks: number;
+    overdue_tasks: number;
+    urgent_or_high_open: number;
+    load_level: 'balanced' | 'high' | 'overloaded';
+  }>;
+  cycleTime: {
+    completed_sample_size: number;
+    avg_cycle_hours: number;
+    median_cycle_hours: number;
+    p90_cycle_hours: number;
+    min_cycle_hours: number;
+    max_cycle_hours: number;
+  };
+  delivery: {
+    total_tasks: number;
+    completed_tasks: number;
+    open_tasks: number;
+    overdue_tasks: number;
+    completion_rate_pct: number;
+    overdue_ratio_pct: number;
+    status_breakdown: Record<string, number>;
+    priority_breakdown: Record<string, number>;
+  };
+}
+
 export interface ApiMeta {
   page?: number;
   pageSize?: number;

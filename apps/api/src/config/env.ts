@@ -14,6 +14,10 @@ export interface AppConfig {
   jwtRefreshTtlDays: number;
   sqlitePath: string;
   cookieSecure: boolean;
+  analyticsServiceUrl: string;
+  analyticsServiceKey: string;
+  webhookSigningSecret: string;
+  storageSigningSecret: string;
 }
 
 export function loadConfig(): AppConfig {
@@ -40,5 +44,11 @@ export function loadConfig(): AppConfig {
         ? '/tmp/worksphere.db'
         : path.resolve(process.cwd(), 'data/worksphere.db')),
     cookieSecure: nodeEnv === 'production',
+    analyticsServiceUrl: (process.env.ANALYTICS_SERVICE_URL ?? 'http://127.0.0.1:8001').replace(/\/$/, ''),
+    analyticsServiceKey: process.env.ANALYTICS_SERVICE_KEY ?? 'dev-analytics-service-key-2026',
+    webhookSigningSecret:
+      process.env.WEBHOOK_SIGNING_SECRET ?? 'dev-only-worksphere-webhook-signing-secret-2026',
+    storageSigningSecret:
+      process.env.STORAGE_SIGNING_SECRET ?? 'dev-only-worksphere-storage-signing-secret-2026',
   };
 }

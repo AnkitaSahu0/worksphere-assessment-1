@@ -6,8 +6,17 @@ import {
   type InsertActivityParams,
 } from '../repositories/activityRepository';
 
+import { emitOrgRealtimeEvent } from './realtimeService';
+
 export function recordActivity(db: SqliteDb, params: InsertActivityParams): void {
   insertActivityEvent(db, params);
+  emitOrgRealtimeEvent({
+    organizationId: params.organizationId,
+    eventType: params.eventType,
+    entityType: params.entityType,
+    entityId: params.entityId,
+    summary: params.summary,
+  });
 }
 
 export function listActivityHistory(

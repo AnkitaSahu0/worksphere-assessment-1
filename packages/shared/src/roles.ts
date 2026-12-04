@@ -63,7 +63,12 @@ export type Permission =
   | 'org:attachments:read'
   | 'org:attachments:write'
   | 'org:activity:read'
-  | 'org:audit:read';
+  | 'org:audit:read'
+  | 'org:analytics:read'
+  | 'org:jobs:read'
+  | 'org:jobs:write'
+  | 'org:integrations:read'
+  | 'org:integrations:write';
 
 export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
   platform_admin: [
@@ -91,6 +96,11 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'org:attachments:write',
     'org:activity:read',
     'org:audit:read',
+    'org:analytics:read',
+    'org:jobs:read',
+    'org:jobs:write',
+    'org:integrations:read',
+    'org:integrations:write',
   ],
   project_manager: [
     'org:members:read',
@@ -108,6 +118,10 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'org:attachments:read',
     'org:attachments:write',
     'org:activity:read',
+    'org:analytics:read',
+    'org:jobs:read',
+    'org:jobs:write',
+    'org:integrations:read',
   ],
   team_member: [
     'org:members:read',
@@ -121,6 +135,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'org:attachments:read',
     'org:attachments:write',
     'org:activity:read',
+    'org:analytics:read',
+    'org:jobs:read',
   ],
   auditor: [
     'org:members:read',
@@ -133,6 +149,9 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'org:attachments:read',
     'org:activity:read',
     'org:audit:read',
+    'org:analytics:read',
+    'org:jobs:read',
+    'org:integrations:read',
   ],
 };
 

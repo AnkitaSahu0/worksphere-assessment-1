@@ -257,6 +257,94 @@ CREATE INDEX IF NOT EXISTS idx_refresh_family ON refresh_tokens(family_id, revok
 CREATE INDEX IF NOT EXISTS idx_revoked_jti_exp ON revoked_access_tokens(expires_at);
 `,
   },
+  {
+    version: '004',
+    name: '004_queues_realtime_and_integrations.sql',
+    sql: `
+CREATE TABLE IF NOT EXISTS background_jobs (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT REFERENCES organizations(id) ON DELETE CASCADE,
+  job_type TEXT NOT NULL CHECK (job_type IN ('notification.dispatch', 'reminder.overdue', 'analytics.snapshot', 'webhook.deliver', 'email.send')),
+  payload TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'processing', 'completed', 'dead_letter')),
+  idempotency_key TEXT UNIQUE,
+  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  max_attempts INTEGER NOT NULL DEFAULT 3 CHECK (max_attempts >= 1 AND max_attempts <= 10),
+  available_at TEXT NOT NULL DEFAULT (datetime('now')),
+  locked_by TEXT,
+  locked_at TEXT,
+  last_error TEXT,
+  completed_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  resource_type TEXT NOT NULL,
+  resource_id TEXT NOT NULL,
+  read_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS outbound_emails (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT REFERENCES organizations(id) ON DELETE CASCADE,
+  recipient_email TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  body_preview TEXT NOT NULL,
+  provider TEXT NOT NULL DEFAULT 'resend-sandbox',
+  provider_message_id TEXT,
+  status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'sent', 'failed')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  sent_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS webhook_endpoints (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  target_url TEXT NOT NULL,
+  event_types TEXT NOT NULL DEFAULT 'task.updated,project.updated',
+  secret_hash TEXT NOT NULL,
+  secret_last4 TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS webhook_events (
+  provider TEXT NOT NULL,
+  event_id TEXT NOT NULL,
+  organization_id TEXT REFERENCES organizations(id) ON DELETE SET NULL,
+  event_type TEXT NOT NULL,
+  payload TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'processed' CHECK (status IN ('processed', 'ignored')),
+  received_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (provider, event_id)
+);
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+  organization_id TEXT PRIMARY KEY REFERENCES organizations(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL DEFAULT 'stripe-sandbox',
+  provider_customer_id TEXT NOT NULL,
+  provider_subscription_id TEXT NOT NULL,
+  plan TEXT NOT NULL CHECK (plan IN ('starter', 'growth', 'enterprise')),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'past_due', 'canceled')),
+  current_period_end TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_jobs_poll ON background_jobs(status, available_at);
+CREATE INDEX IF NOT EXISTS idx_jobs_org_created ON background_jobs(organization_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notifications_user_created ON notifications(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_emails_org_created ON outbound_emails(organization_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_webhooks_org ON webhook_endpoints(organization_id, status);
+`,
+  },
 ];
 
 export function withTransaction<T>(db: SqliteDb, fn: () => T): T {
@@ -917,6 +1005,77 @@ export function seedIfEmpty(db: SqliteDb): void {
       'project.created',
       'Created project Clinic Appointment Scheduler (CLINIC)',
       '2026-10-18T10:00:00.000Z',
+    );
+
+    const insertSubscription = db.prepare(
+      `INSERT INTO subscriptions (organization_id, provider, provider_customer_id, provider_subscription_id, plan, status, current_period_end, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    insertSubscription.run(
+      orgBharatId,
+      'stripe-sandbox',
+      'cus_bharat_001',
+      'sub_bharat_001',
+      'enterprise',
+      'active',
+      '2027-09-10T09:00:00.000Z',
+      '2026-09-10T09:00:00.000Z',
+    );
+    insertSubscription.run(
+      orgNakshatraId,
+      'stripe-sandbox',
+      'cus_nak_002',
+      'sub_nak_002',
+      'growth',
+      'active',
+      '2027-10-02T14:30:00.000Z',
+      '2026-10-02T14:30:00.000Z',
+    );
+
+    const insertNotification = db.prepare(
+      `INSERT INTO notifications (id, organization_id, user_id, title, message, event_type, resource_type, resource_id, read_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    insertNotification.run(
+      'ntf-bharat-001',
+      orgBharatId,
+      bharatOwnerId,
+      'Overdue reminder scan complete',
+      'Automated reminder sweep checked upcoming sprint tasks for BharatCloud Tech.',
+      'reminder.overdue',
+      'organization',
+      orgBharatId,
+      null,
+      '2026-12-03T08:00:00.000Z',
+    );
+    insertNotification.run(
+      'ntf-bharat-002',
+      orgBharatId,
+      bharatMemberId,
+      'New task comment',
+      'Vikram Deshmukh commented on Build responsive navigation drawer.',
+      'comment.created',
+      'task',
+      'tsk-bharat-001',
+      null,
+      '2026-11-29T10:15:00.000Z',
+    );
+
+    const insertEmail = db.prepare(
+      `INSERT INTO outbound_emails (id, organization_id, recipient_email, subject, body_preview, provider, provider_message_id, status, created_at, sent_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    insertEmail.run(
+      'eml-bharat-001',
+      orgBharatId,
+      'pm@bharatcloud.in',
+      'WorkSphere Daily Digest — BharatCloud Tech',
+      'Summary of active tasks, milestones, and overdue deadline reminders.',
+      'resend-sandbox',
+      'msg_seed_bharat_001',
+      'sent',
+      '2026-12-03T07:30:00.000Z',
+      '2026-12-03T07:30:02.000Z',
     );
   });
 }
