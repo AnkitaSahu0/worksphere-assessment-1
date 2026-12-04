@@ -13,10 +13,13 @@
     "test": "npm run test --workspace=@worksphere/api && npm run test --workspace=@worksphere/web",
     "test:api": "npm run test --workspace=@worksphere/api",
     "test:web": "npm run test --workspace=@worksphere/web",
+    "test:e2e": "playwright test",
+    "verify:hygiene": "node scripts/validate-repo-hygiene.mjs",
     "typecheck": "npm run typecheck --workspace=@worksphere/shared && npm run typecheck --workspace=@worksphere/api && npm run typecheck --workspace=@worksphere/web",
     "lint": "npm run lint --workspace=@worksphere/web"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "concurrently": "^9.1.2"
   },
   "engines": {
