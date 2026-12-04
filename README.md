@@ -1,9 +1,10 @@
-# WorkSphere — Assessments 01–08: Full-Stack Platform, Python Analytics, Queues & Integrations
+# WorkSphere — Assessments 01–12: Full-Stack SaaS, Python Analytics, DevOps & Testing
 
-WorkSphere is a multi-tenant B2B SaaS work-management platform built across **Assessments 01–08**:
+WorkSphere is a multi-tenant B2B SaaS work-management platform built across **Assessments 01–12**:
 - **01–04**: Next.js 15 App Router UI, layered Express `/api/v1` REST API, normalized PostgreSQL/SQLite migrations, optimistic concurrency control, idempotency, short-lived JWTs with `jti`/`token_version` revocation, refresh-token rotation, login lockout, and DB-backed RBAC.
 - **05–06**: Streaming Python task-activity ETL package ([packages/py-processor](packages/py-processor)) and standalone FastAPI analytics service ([services/analytics](services/analytics)) for project health, workload, and cycle-time percentiles.
 - **07–08**: Tenant-isolated Server-Sent Events (`/api/v1/realtime/stream`), SQL-backed background job queues with exponential backoff, dead-letter queue (`dead_letter`), worker-restart lease recovery, transactional email outbox, presigned object storage URLs, RFC 5545 `.ics` calendar feeds, outbound webhooks, and HMAC-signed idempotent billing webhooks.
+- **09–12**: Multi-stage non-root Dockerfiles + 6-service `docker-compose.yml` (`postgres`, `redis`, `analytics`, `api`, `worker`, `web`) with isolated networks and env templates, `CODEOWNERS`/PR templates/branch protection rules, GitHub Actions CI + GHCR/staging + approval-gated production release & rollback, and full-stack Playwright E2E testing.
 
 ---
 
@@ -118,6 +119,8 @@ See [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) for captured test output and li
 - [Data Model, Migrations & Concurrency (Assessment 03)](docs/DATA_MODEL.md)
 - [Authentication, Revocation & RBAC (Assessment 04)](docs/AUTH_SECURITY.md)
 - [Python Processing, FastAPI Analytics, Queues & Integrations (Assessments 05–08)](docs/ADVANCED_MODULES.md)
+- [Docker, Git Governance, CI/CD & Testing Strategy (Assessments 09–12)](docs/DEVOPS_AND_TESTING.md)
+- [Contributing & Conflict Resolution Guide](CONTRIBUTING.md)
 - [OpenAPI 3.0 Specification](docs/openapi.yaml)
 - [Postman Collection](docs/WorkSphere.postman_collection.json)
 - [Captured Test Results](docs/TEST_RESULTS.md)
