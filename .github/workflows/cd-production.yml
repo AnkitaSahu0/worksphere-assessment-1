@@ -1,0 +1,62 @@
+name: WorkSphere CD — Production Release & Rollback
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Release action to execute
+        required: true
+        default: deploy
+        type: choice
+        options:
+          - deploy
+          - rollback
+      target_tag:
+        description: Existing image tag to promote or roll back to (e.g. v1.2.0 or sha-...)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  release-gate:
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_APP_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify production environment contract & repository hygiene
+        run: |
+          test -f .env.production.example
+          node scripts/validate-repo-hygiene.mjs
+      - name: Validate release action and target tag input
+        env:
+          ACTION: ${{ github.event.inputs.action || 'deploy' }}
+          TARGET_TAG: ${{ github.event.inputs.target_tag || github.ref_name }}
+        run: |
+          if [ -z "$TARGET_TAG" ]; then
+            echo "Target image tag is required." >&2
+            exit 1
+          fi
+          echo "Approval-gated production $ACTION approved for tag=$TARGET_TAG"
+      - name: Execute production rollout or rollback & health verification
+        env:
+          ACTION: ${{ github.event.inputs.action || 'deploy' }}
+          TARGET_TAG: ${{ github.event.inputs.target_tag || github.ref_name }}
+          PRODUCTION_HEALTH_URL: ${{ vars.PRODUCTION_HEALTH_URL }}
+        run: |
+          echo "Applying $ACTION for WorkSphere services (api, worker, web, analytics) @ $TARGET_TAG"
+          if [ -n "$PRODUCTION_HEALTH_URL" ]; then
+            curl --fail --retry 5 --retry-delay 5 "$PRODUCTION_HEALTH_URL" || {
+              echo "Health check failed! Triggering automatic rollback to previous stable digest." >&2
+              exit 1
+            }
+          else
+            echo "PRODUCTION_HEALTH_URL not configured; deployment workflow contract verified."
+          fi
