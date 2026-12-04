@@ -1,0 +1,33 @@
+name: Bug Report
+description: Report a defect, security boundary issue, or regression in WorkSphere
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: Provide reproducible steps without including passwords, JWTs, or private credentials.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Service / Layer
+      options:
+        - Next.js Web UI (apps/web)
+        - Express Core API (apps/api)
+        - Python Processor (packages/py-processor)
+        - FastAPI Analytics (services/analytics)
+        - Docker / CI / Migrations
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: 1. Sign in as...\n2. Navigate to...\n3. Observe HTTP status / UI behavior...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+    validations:
+      required: true

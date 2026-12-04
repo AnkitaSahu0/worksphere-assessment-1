@@ -1,0 +1,20 @@
+# Default ownership across WorkSphere monorepo
+*                           @AnkitaSahu0
+
+# Core contracts, RBAC & API
+/packages/shared/           @AnkitaSahu0
+/apps/api/                  @AnkitaSahu0
+/db/postgres/migrations/    @AnkitaSahu0
+
+# Frontend UI & Proxy
+/apps/web/                  @AnkitaSahu0
+
+# Python Analytics & Streaming Packages
+/packages/py-processor/     @AnkitaSahu0
+/services/analytics/        @AnkitaSahu0
+
+# Infrastructure, CI/CD & Governance
+/.github/                   @AnkitaSahu0
+/docker-compose.yml         @AnkitaSahu0
+/apps/*/Dockerfile          @AnkitaSahu0
+/services/*/Dockerfile      @AnkitaSahu0
