@@ -11,6 +11,7 @@ import type { SqliteDb } from './db/sqlite';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { requestIdMiddleware } from './middleware/requestId';
 import { createActivityRouter } from './routes/v1/activity';
+import { createAttachmentsRouter } from './routes/v1/attachments';
 import { createAuthRouter } from './routes/v1/auth';
 import { createCommentsRouter } from './routes/v1/comments';
 import { createHealthRouter } from './routes/v1/health';
@@ -64,6 +65,7 @@ export function createApp(config: AppConfig, db: SqliteDb): Express {
   v1.use('/milestones', createMilestonesRouter(config, db));
   v1.use('/tasks', createTasksRouter(config, db));
   v1.use('/comments', createCommentsRouter(config, db));
+  v1.use('/attachments', createAttachmentsRouter(config, db));
   v1.use('/activity', createActivityRouter(config, db));
 
   app.use('/api/v1', v1);

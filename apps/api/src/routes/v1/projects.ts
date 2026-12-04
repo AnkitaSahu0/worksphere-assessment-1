@@ -13,11 +13,13 @@ import {
   requirePermission,
   requireTenantContext,
 } from '../../middleware/auth';
+import { createIdempotencyMiddleware } from '../../middleware/idempotency';
 import { validateBody } from '../../middleware/validate';
 
 export function createProjectsRouter(config: AppConfig, db: SqliteDb): Router {
   const router = Router();
   const requireAuth = createAuthMiddleware(config, db);
+  const idempotency = createIdempotencyMiddleware(db);
   const projectsController = createProjectsController(db);
   const milestonesController = createMilestonesController(db);
 
@@ -28,6 +30,7 @@ export function createProjectsRouter(config: AppConfig, db: SqliteDb): Router {
   router.post(
     '/',
     requirePermission('org:projects:write'),
+    idempotency,
     validateBody(createProjectSchema),
     projectsController.create,
   );

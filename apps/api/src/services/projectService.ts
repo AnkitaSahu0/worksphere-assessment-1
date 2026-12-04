@@ -22,6 +22,7 @@ interface ProjectRow {
   target_date: string;
   task_count: number;
   completed_task_count: number;
+  version: number;
   created_at: string;
 }
 
@@ -38,13 +39,14 @@ function mapProjectRow(row: ProjectRow): ProjectDto {
     targetDate: row.target_date,
     taskCount: row.task_count,
     completedTaskCount: row.completed_task_count,
+    version: row.version,
     createdAt: row.created_at,
   };
 }
 
 const PROJECT_SELECT = `
   SELECT p.id, p.organization_id, p.project_key, p.name, p.description, p.status,
-         p.lead_user_id, u.full_name AS lead_name, p.target_date, p.created_at,
+         p.lead_user_id, u.full_name AS lead_name, p.target_date, p.version, p.created_at,
          (SELECT COUNT(*) FROM tasks t WHERE t.project_id = p.id) AS task_count,
          (SELECT COUNT(*) FROM tasks t WHERE t.project_id = p.id AND t.status = 'done') AS completed_task_count
   FROM projects p
@@ -197,11 +199,12 @@ export function updateProject(
 
   const now = new Date().toISOString();
   withTransaction(db, () => {
-    db.prepare(
-      `UPDATE projects
-       SET project_key = ?, name = ?, description = ?, status = ?, lead_user_id = ?, target_date = ?, updated_at = ?
-       WHERE id = ? AND organization_id = ?`,
-    ).run(
+    const whereClause =
+      input.expectedVersion !== undefined
+        ? 'WHERE id = ? AND organization_id = ? AND version = ?'
+        : 'WHERE id = ? AND organization_id = ?';
+
+    const params = [
       input.projectKey ?? current.projectKey,
       input.name ?? current.name,
       input.description ?? current.description,
@@ -211,7 +214,23 @@ export function updateProject(
       now,
       projectId,
       organizationId,
-    );
+      ...(input.expectedVersion !== undefined ? [input.expectedVersion] : []),
+    ];
+
+    const result = db
+      .prepare(
+        `UPDATE projects
+         SET project_key = ?, name = ?, description = ?, status = ?, lead_user_id = ?, target_date = ?, version = version + 1, updated_at = ?
+         ${whereClause}`,
+      )
+      .run(...params);
+
+    if (Number(result.changes) === 0) {
+      throw conflict(
+        'This project was modified by another request. Refresh and retry.',
+        'CONCURRENCY_CONFLICT',
+      );
+    }
 
     recordAuditLog(db, {
       organizationId,

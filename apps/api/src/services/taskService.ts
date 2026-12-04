@@ -8,7 +8,7 @@ import type {
   UserRole,
 } from '@worksphere/shared';
 import { type SqliteDb, withTransaction } from '../db/sqlite';
-import { badRequest, forbidden, notFound } from '../utils/errors';
+import { badRequest, conflict, forbidden, notFound } from '../utils/errors';
 import { recordActivity } from './activityService';
 import { recordAuditLog } from './auditService';
 
@@ -26,6 +26,7 @@ interface TaskRow {
   assignee_name: string | null;
   due_date: string;
   created_by_name: string;
+  version: number;
   created_at: string;
   updated_at: string;
 }
@@ -34,7 +35,7 @@ const TASK_SELECT = `
   SELECT t.id, t.organization_id, t.project_id, p.project_key, p.name AS project_name,
          t.title, t.description, t.status, t.priority, t.assignee_id,
          a.full_name AS assignee_name, t.due_date, c.full_name AS created_by_name,
-         t.created_at, t.updated_at
+         t.version, t.created_at, t.updated_at
   FROM tasks t
   JOIN projects p ON p.id = t.project_id
   LEFT JOIN users a ON a.id = t.assignee_id
@@ -56,6 +57,7 @@ function mapTaskRow(row: TaskRow): TaskDto {
     assigneeName: row.assignee_name,
     dueDate: row.due_date,
     createdByName: row.created_by_name,
+    version: row.version,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -229,11 +231,12 @@ export function updateTask(
 
   const now = new Date().toISOString();
   withTransaction(db, () => {
-    db.prepare(
-      `UPDATE tasks
-       SET title = ?, description = ?, status = ?, priority = ?, assignee_id = ?, due_date = ?, updated_at = ?
-       WHERE id = ? AND organization_id = ?`,
-    ).run(
+    const whereClause =
+      input.expectedVersion !== undefined
+        ? 'WHERE id = ? AND organization_id = ? AND version = ?'
+        : 'WHERE id = ? AND organization_id = ?';
+
+    const params = [
       input.title ?? existing.title,
       input.description ?? existing.description,
       input.status ?? existing.status,
@@ -243,7 +246,23 @@ export function updateTask(
       now,
       taskId,
       organizationId,
-    );
+      ...(input.expectedVersion !== undefined ? [input.expectedVersion] : []),
+    ];
+
+    const result = db
+      .prepare(
+        `UPDATE tasks
+         SET title = ?, description = ?, status = ?, priority = ?, assignee_id = ?, due_date = ?, version = version + 1, updated_at = ?
+         ${whereClause}`,
+      )
+      .run(...params);
+
+    if (Number(result.changes) === 0) {
+      throw conflict(
+        'This task was modified by another user. Refresh and retry.',
+        'CONCURRENCY_CONFLICT',
+      );
+    }
 
     recordAuditLog(db, {
       organizationId,

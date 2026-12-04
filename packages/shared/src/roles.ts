@@ -60,6 +60,8 @@ export type Permission =
   | 'org:tasks:update_assigned'
   | 'org:comments:read'
   | 'org:comments:write'
+  | 'org:attachments:read'
+  | 'org:attachments:write'
   | 'org:activity:read'
   | 'org:audit:read';
 
@@ -85,6 +87,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'org:tasks:update_assigned',
     'org:comments:read',
     'org:comments:write',
+    'org:attachments:read',
+    'org:attachments:write',
     'org:activity:read',
     'org:audit:read',
   ],
@@ -101,6 +105,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'org:tasks:update_assigned',
     'org:comments:read',
     'org:comments:write',
+    'org:attachments:read',
+    'org:attachments:write',
     'org:activity:read',
   ],
   team_member: [
@@ -112,6 +118,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'org:tasks:update_assigned',
     'org:comments:read',
     'org:comments:write',
+    'org:attachments:read',
+    'org:attachments:write',
     'org:activity:read',
   ],
   auditor: [
@@ -122,6 +130,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'org:milestones:read',
     'org:tasks:read',
     'org:comments:read',
+    'org:attachments:read',
     'org:activity:read',
     'org:audit:read',
   ],

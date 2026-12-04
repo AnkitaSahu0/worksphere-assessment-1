@@ -2,11 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { runSqliteMigrations } from './migrator';
 import { hashPassword } from './password';
 
 export type SqliteDb = DatabaseSync;
 
-const SCHEMA_SQL = `
+const MIGRATIONS: Array<{ version: string; name: string; sql: string }> = [
+  {
+    version: '001',
+    name: '001_initial_schema.sql',
+    sql: `
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS organizations (
@@ -38,6 +43,20 @@ CREATE TABLE IF NOT EXISTS users (
   )
 );
 
+CREATE TABLE IF NOT EXISTS memberships (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK (
+    role IN ('organization_owner', 'project_manager', 'team_member', 'auditor')
+  ),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
+  invited_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  joined_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (organization_id, user_id),
+  UNIQUE (organization_id, id)
+);
+
 CREATE TABLE IF NOT EXISTS refresh_tokens (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -61,6 +80,25 @@ CREATE TABLE IF NOT EXISTS invitations (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS teams (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  lead_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (organization_id, name),
+  UNIQUE (organization_id, id)
+);
+
+CREATE TABLE IF NOT EXISTS team_members (
+  team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  added_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (team_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS projects (
   id TEXT PRIMARY KEY,
   organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
@@ -70,15 +108,30 @@ CREATE TABLE IF NOT EXISTS projects (
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('planning', 'active', 'at_risk', 'completed')),
   lead_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
   target_date TEXT NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-  UNIQUE (organization_id, project_key)
+  UNIQUE (organization_id, project_key),
+  UNIQUE (organization_id, id)
+);
+
+CREATE TABLE IF NOT EXISTS milestones (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  project_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  due_date TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_progress', 'completed')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (organization_id, project_id) REFERENCES projects(organization_id, id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS tasks (
   id TEXT PRIMARY KEY,
   organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  project_id TEXT NOT NULL,
   title TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'todo' CHECK (status IN ('todo', 'in_progress', 'in_review', 'done')),
@@ -86,8 +139,42 @@ CREATE TABLE IF NOT EXISTS tasks (
   assignee_id TEXT REFERENCES users(id) ON DELETE SET NULL,
   due_date TEXT NOT NULL,
   created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (organization_id, id),
+  FOREIGN KEY (organization_id, project_id) REFERENCES projects(organization_id, id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS comments (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  task_id TEXT NOT NULL,
+  author_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (organization_id, task_id) REFERENCES tasks(organization_id, id) ON DELETE CASCADE
+);
+`,
+  },
+  {
+    version: '002',
+    name: '002_attachments_concurrency_and_audit.sql',
+    sql: `
+CREATE TABLE IF NOT EXISTS attachments (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  task_id TEXT NOT NULL,
+  uploaded_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  file_name TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 26214400),
+  checksum_sha256 TEXT NOT NULL CHECK (length(checksum_sha256) = 64),
+  storage_key TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (organization_id, task_id, checksum_sha256),
+  FOREIGN KEY (organization_id, task_id) REFERENCES tasks(organization_id, id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS audit_logs (
@@ -103,46 +190,6 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
-CREATE TABLE IF NOT EXISTS teams (
-  id TEXT PRIMARY KEY,
-  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-  name TEXT NOT NULL,
-  description TEXT NOT NULL DEFAULT '',
-  lead_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-  UNIQUE (organization_id, name)
-);
-
-CREATE TABLE IF NOT EXISTS team_members (
-  team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  added_at TEXT NOT NULL DEFAULT (datetime('now')),
-  PRIMARY KEY (team_id, user_id)
-);
-
-CREATE TABLE IF NOT EXISTS milestones (
-  id TEXT PRIMARY KEY,
-  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-  title TEXT NOT NULL,
-  description TEXT NOT NULL DEFAULT '',
-  due_date TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_progress', 'completed')),
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
-CREATE TABLE IF NOT EXISTS comments (
-  id TEXT PRIMARY KEY,
-  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
-  task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-  author_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  body TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
 CREATE TABLE IF NOT EXISTS activity_events (
   id TEXT PRIMARY KEY,
   organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
@@ -155,15 +202,34 @@ CREATE TABLE IF NOT EXISTS activity_events (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS idempotency_keys (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT REFERENCES organizations(id) ON DELETE CASCADE,
+  actor_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  idempotency_key TEXT NOT NULL,
+  method TEXT NOT NULL,
+  path TEXT NOT NULL,
+  request_hash TEXT NOT NULL,
+  response_status INTEGER NOT NULL,
+  response_body TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (actor_id, idempotency_key, method, path)
+);
+
 CREATE INDEX IF NOT EXISTS idx_users_org_role ON users(organization_id, role);
+CREATE INDEX IF NOT EXISTS idx_memberships_user ON memberships(user_id, status);
 CREATE INDEX IF NOT EXISTS idx_projects_org_status ON projects(organization_id, status);
 CREATE INDEX IF NOT EXISTS idx_tasks_org_project ON tasks(organization_id, project_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_assignee ON tasks(organization_id, assignee_id, status);
-CREATE INDEX IF NOT EXISTS idx_audit_org_created ON audit_logs(organization_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_milestones_org_project ON milestones(organization_id, project_id);
 CREATE INDEX IF NOT EXISTS idx_comments_org_task ON comments(organization_id, task_id, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_attachments_org_task ON attachments(organization_id, task_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_org_created ON audit_logs(organization_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_activity_org_created ON activity_events(organization_id, created_at DESC);
-`;
+CREATE INDEX IF NOT EXISTS idx_idempotency_created ON idempotency_keys(created_at);
+`,
+  },
+];
 
 export function withTransaction<T>(db: SqliteDb, fn: () => T): T {
   db.exec('BEGIN IMMEDIATE');
@@ -184,7 +250,8 @@ export function createDatabase(sqlitePath: string): SqliteDb {
   }
 
   const db = new DatabaseSync(sqlitePath);
-  db.exec(SCHEMA_SQL);
+  db.exec('PRAGMA foreign_keys = ON;');
+  runSqliteMigrations(db, MIGRATIONS);
   seedIfEmpty(db);
   return db;
 }
@@ -338,6 +405,18 @@ export function seedIfEmpty(db: SqliteDb): void {
       'Data Analyst',
       '2026-10-04T12:00:00.000Z',
     );
+
+    const insertMembership = db.prepare(
+      'INSERT INTO memberships (id, organization_id, user_id, role, status, invited_by, joined_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    );
+    insertMembership.run('mem-bharat-001', orgBharatId, bharatOwnerId, 'organization_owner', 'active', null, '2026-09-10T09:05:00.000Z');
+    insertMembership.run('mem-bharat-002', orgBharatId, bharatPmId, 'project_manager', 'active', bharatOwnerId, '2026-09-11T10:00:00.000Z');
+    insertMembership.run('mem-bharat-003', orgBharatId, bharatMemberId, 'team_member', 'active', bharatOwnerId, '2026-09-12T11:20:00.000Z');
+    insertMembership.run('mem-bharat-004', orgBharatId, bharatMember2Id, 'team_member', 'active', bharatOwnerId, '2026-09-15T13:10:00.000Z');
+    insertMembership.run('mem-bharat-005', orgBharatId, bharatAuditorId, 'auditor', 'active', bharatOwnerId, '2026-09-18T16:00:00.000Z');
+    insertMembership.run('mem-nak-001', orgNakshatraId, nakOwnerId, 'organization_owner', 'active', null, '2026-10-02T14:35:00.000Z');
+    insertMembership.run('mem-nak-002', orgNakshatraId, nakPmId, 'project_manager', 'active', nakOwnerId, '2026-10-03T09:15:00.000Z');
+    insertMembership.run('mem-nak-003', orgNakshatraId, nakMemberId, 'team_member', 'active', nakOwnerId, '2026-10-04T12:00:00.000Z');
 
     const insertInvite = db.prepare(
       'INSERT INTO invitations (id, organization_id, email, full_name, role, invited_by, status, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -515,7 +594,6 @@ export function seedIfEmpty(db: SqliteDb): void {
       '2026-11-28T09:45:00.000Z',
       '2026-11-28T09:45:00.000Z',
     );
-
     insertTask.run(
       'tsk-nak-001',
       orgNakshatraId,
@@ -723,6 +801,35 @@ export function seedIfEmpty(db: SqliteDb): void {
       'Sneha, please share the updated branch slot count before Friday.',
       '2026-12-01T11:00:00.000Z',
       '2026-12-01T11:00:00.000Z',
+    );
+
+    const insertAttachment = db.prepare(
+      `INSERT INTO attachments (id, organization_id, task_id, uploaded_by, file_name, mime_type, size_bytes, checksum_sha256, storage_key, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    insertAttachment.run(
+      'att-bharat-001',
+      orgBharatId,
+      'tsk-bharat-001',
+      bharatMemberId,
+      'mobile-drawer-checklist.pdf',
+      'application/pdf',
+      184320,
+      'a'.repeat(64),
+      'org-bharat-001/tsk-bharat-001/mobile-drawer-checklist.pdf',
+      '2026-11-30T14:25:00.000Z',
+    );
+    insertAttachment.run(
+      'att-nak-001',
+      orgNakshatraId,
+      'tsk-nak-001',
+      nakMemberId,
+      'clinic-slot-schedule.csv',
+      'text/csv',
+      42100,
+      'b'.repeat(64),
+      'org-nakshatra-002/tsk-nak-001/clinic-slot-schedule.csv',
+      '2026-12-01T12:10:00.000Z',
     );
 
     const insertActivity = db.prepare(

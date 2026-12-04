@@ -120,10 +120,15 @@ export const createProjectSchema = z.object({
 
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 
-export const updateProjectSchema = createProjectSchema.partial().refine(
-  (data) => Object.keys(data).length > 0,
-  { message: 'Provide at least one field to update' },
-);
+export const updateProjectSchema = createProjectSchema
+  .partial()
+  .extend({
+    expectedVersion: z.number().int().positive().optional(),
+  })
+  .refine(
+    (data) => Object.keys(data).filter((k) => k !== 'expectedVersion').length > 0,
+    { message: 'Provide at least one field to update' },
+  );
 
 export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
 
@@ -164,10 +169,14 @@ export const updateTaskSchema = z
       .trim()
       .regex(/^\d{4}-\d{2}-\d{2}$/, 'Due date must use YYYY-MM-DD format')
       .optional(),
+    expectedVersion: z.number().int().positive().optional(),
   })
-  .refine((data) => Object.keys(data).length > 0, {
-    message: 'Provide at least one task field to update',
-  });
+  .refine(
+    (data) => Object.keys(data).filter((k) => k !== 'expectedVersion').length > 0,
+    {
+      message: 'Provide at least one task field to update',
+    },
+  );
 
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
 
@@ -224,3 +233,38 @@ export const createCommentSchema = z.object({
 });
 
 export type CreateCommentInput = z.infer<typeof createCommentSchema>;
+
+export const ALLOWED_ATTACHMENT_MIME_TYPES = [
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'text/plain',
+  'text/csv',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+] as const;
+
+export const createAttachmentSchema = z.object({
+  fileName: z
+    .string()
+    .trim()
+    .min(1, 'File name is required')
+    .max(180, 'File name cannot exceed 180 characters')
+    .regex(/^[a-zA-Z0-9._ -]+$/, 'File name contains unsupported characters'),
+  mimeType: z.enum(ALLOWED_ATTACHMENT_MIME_TYPES, {
+    errorMap: () => ({ message: 'Unsupported file type' }),
+  }),
+  sizeBytes: z
+    .number()
+    .int('File size must be an integer byte count')
+    .min(1, 'File cannot be empty')
+    .max(26_214_400, 'File size cannot exceed 25 MB'),
+  checksumSha256: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-f0-9]{64}$/, 'checksumSha256 must be a valid 64-character hex SHA-256 digest'),
+});
+
+export type CreateAttachmentInput = z.infer<typeof createAttachmentSchema>;

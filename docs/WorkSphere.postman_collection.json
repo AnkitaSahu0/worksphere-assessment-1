@@ -192,6 +192,30 @@
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
             "url": "{{baseUrl}}/activity?page=1&pageSize=20"
           }
+        },
+        {
+          "name": "List Task Attachments",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/tasks/tsk-bharat-001/attachments"
+          }
+        },
+        {
+          "name": "Create Task Attachment (Idempotent)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "postman-att-001" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"sprint-review-notes.pdf\",\n  \"mimeType\": \"application/pdf\",\n  \"sizeBytes\": 15360,\n  \"checksumSha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"\n}"
+            },
+            "url": "{{baseUrl}}/tasks/tsk-bharat-001/attachments"
+          }
         }
       ]
     }

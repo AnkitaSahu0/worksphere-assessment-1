@@ -68,6 +68,7 @@ export interface ProjectDto {
   targetDate: string;
   taskCount: number;
   completedTaskCount: number;
+  version: number;
   createdAt: string;
 }
 
@@ -85,6 +86,7 @@ export interface TaskDto {
   assigneeName: string | null;
   dueDate: string;
   createdByName: string;
+  version: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -157,6 +159,29 @@ export interface ActivityEventDto {
   eventType: string;
   summary: string;
   createdAt: string;
+}
+
+export interface AttachmentDto {
+  id: string;
+  organizationId: string;
+  taskId: string;
+  uploadedById: string;
+  uploadedByName: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  checksumSha256: string;
+  storageKey: string;
+  createdAt: string;
+}
+
+export interface MembershipDto {
+  id: string;
+  organizationId: string;
+  userId: string;
+  role: UserRole;
+  status: 'active' | 'inactive';
+  joinedAt: string;
 }
 
 export interface ApiMeta {

@@ -228,6 +228,7 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
         assigneeName: 'Priya Nair',
         dueDate: '2026-12-10',
         createdByName: 'Vikram Deshmukh',
+        version: 1,
         createdAt: '2026-11-01T00:00:00.000Z',
         updatedAt: '2026-11-01T00:00:00.000Z',
       },

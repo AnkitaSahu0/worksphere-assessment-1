@@ -282,6 +282,11 @@ export function registerOrganizationAndOwner(
        VALUES (?, ?, ?, ?, ?, 'organization_owner', 'active', 'Organization Owner', ?, ?)`,
     ).run(ownerId, orgId, email, input.fullName.trim(), passwordHash, now, now);
 
+    db.prepare(
+      `INSERT INTO memberships (id, organization_id, user_id, role, status, invited_by, joined_at)
+       VALUES (?, ?, ?, 'organization_owner', 'active', NULL, ?)`,
+    ).run(`mem-${crypto.randomUUID().slice(0, 8)}`, orgId, ownerId, now);
+
     recordAuditLog(db, {
       organizationId: orgId,
       actorId: ownerId,
@@ -360,6 +365,11 @@ export function acceptOrganizationInvitation(
       `INSERT INTO users (id, organization_id, email, full_name, password_hash, role, status, job_title, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, 'active', '', ?, ?)`,
     ).run(userId, invitation.organization_id, email, invitation.full_name, passwordHash, invitation.role, now, now);
+
+    db.prepare(
+      `INSERT INTO memberships (id, organization_id, user_id, role, status, invited_by, joined_at)
+       VALUES (?, ?, ?, ?, 'active', NULL, ?)`,
+    ).run(`mem-${crypto.randomUUID().slice(0, 8)}`, invitation.organization_id, userId, invitation.role, now);
 
     db.prepare(`UPDATE invitations SET status = 'accepted' WHERE id = ?`).run(invitation.id);
 

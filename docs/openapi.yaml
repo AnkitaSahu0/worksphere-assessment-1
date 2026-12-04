@@ -319,6 +319,54 @@ paths:
       responses:
         '200':
           description: Comment deleted
+  /tasks/{taskId}/attachments:
+    get:
+      summary: List attachments on a task
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: taskId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Task attachments
+    post:
+      summary: Register a validated task attachment (supports Idempotency-Key)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: taskId
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Attachment created
+        '409':
+          description: Duplicate checksum or Idempotency-Key conflict
+  /attachments/{attachmentId}:
+    delete:
+      summary: Remove a task attachment (uploader, Project Manager, or Organization Owner)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: attachmentId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Attachment deleted
   /activity:
     get:
       summary: Paginated activity history timeline for the authenticated user's organization

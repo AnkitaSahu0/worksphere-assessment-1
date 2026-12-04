@@ -1,6 +1,6 @@
-# WorkSphere — Assessments 01 & 02: Frontend Architecture & Node.js/Express Core API
+# WorkSphere — Assessments 01, 02 & 03: Frontend, Core Express API & Data Model
 
-WorkSphere is a multi-tenant B2B SaaS work-management platform built for **Assessment 01 (Frontend Architecture)** and **Assessment 02 (Node.js/Express Core API)**. It pairs a **Next.js App Router** frontend with a layered **Node.js + Express** `/api/v1` REST API (`routes -> controllers -> services -> repositories -> validation -> middleware`) enforcing authentication, RBAC, and strict organization isolation on the server.
+WorkSphere is a multi-tenant B2B SaaS work-management platform built for **Assessment 01 (Frontend Architecture)**, **Assessment 02 (Node.js/Express Core API)**, and **Assessment 03 (PostgreSQL Data Model)**. It pairs a **Next.js App Router** frontend with a layered **Node.js + Express** `/api/v1` REST API (`routes -> controllers -> services -> repositories -> validation -> middleware`) backed by normalized relational schemas, composite tenant foreign keys, optimistic concurrency control, and idempotent retries.
 
 ---
 
@@ -111,7 +111,8 @@ See [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) for captured test output and li
 ## Documentation Index
 
 - [Architecture & Trade-offs](docs/ARCHITECTURE.md)
+- [Data Model, Migrations & Concurrency (Assessment 03)](docs/DATA_MODEL.md)
 - [OpenAPI 3.0 Specification](docs/openapi.yaml)
 - [Postman Collection](docs/WorkSphere.postman_collection.json)
 - [Captured Test Results](docs/TEST_RESULTS.md)
-- [PostgreSQL Reference Schema](db/postgres/001_init.sql)
+- [PostgreSQL Migrations](db/postgres/migrations)

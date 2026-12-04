@@ -92,6 +92,11 @@ export function createOrganizationWithOwner(
       now,
     );
 
+    db.prepare(
+      `INSERT INTO memberships (id, organization_id, user_id, role, status, invited_by, joined_at)
+       VALUES (?, ?, ?, 'organization_owner', 'active', ?, ?)`,
+    ).run(`mem-${crypto.randomUUID().slice(0, 8)}`, orgId, ownerId, actor.userId, now);
+
     recordAuditLog(db, {
       organizationId: orgId,
       actorId: actor.userId,
@@ -215,11 +220,19 @@ export function updateMemberRole(
     throw forbidden('Cannot manage users outside your organization', 'TENANT_FORBIDDEN');
   }
 
-  db.prepare('UPDATE users SET role = ?, updated_at = ? WHERE id = ?').run(
-    newRole,
-    new Date().toISOString(),
-    targetUserId,
-  );
+  const now = new Date().toISOString();
+  withTransaction(db, () => {
+    db.prepare('UPDATE users SET role = ?, updated_at = ? WHERE id = ?').run(
+      newRole,
+      now,
+      targetUserId,
+    );
+    db.prepare('UPDATE memberships SET role = ? WHERE organization_id = ? AND user_id = ?').run(
+      newRole,
+      organizationId,
+      targetUserId,
+    );
+  });
 
   recordAuditLog(db, {
     organizationId,
