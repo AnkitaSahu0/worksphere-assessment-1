@@ -9,6 +9,7 @@ import YAML from 'yaml';
 import type { AppConfig } from './config/env';
 import type { SqliteDb } from './db/sqlite';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { metricsMiddleware } from './middleware/metrics';
 import { requestIdMiddleware } from './middleware/requestId';
 import { createActivityRouter } from './routes/v1/activity';
 import { createAnalyticsRouter } from './routes/v1/analytics';
@@ -59,6 +60,7 @@ export function createApp(config: AppConfig, db: SqliteDb): Express {
   );
   app.use(cookieParser());
   app.use(requestIdMiddleware);
+  app.use(metricsMiddleware);
 
   const openApiDoc = resolveOpenApiDocument();
   if (openApiDoc) {

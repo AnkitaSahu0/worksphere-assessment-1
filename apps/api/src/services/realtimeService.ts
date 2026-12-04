@@ -102,3 +102,14 @@ export function attachSseStream(
     res.end();
   });
 }
+
+export function getRealtimeStats(): { activeOrganizations: number; activeSubscribers: number } {
+  let activeSubscribers = 0;
+  for (const set of subscribersByOrg.values()) {
+    activeSubscribers += set.size;
+  }
+  return {
+    activeOrganizations: subscribersByOrg.size,
+    activeSubscribers,
+  };
+}
