@@ -184,6 +184,17 @@ export interface MembershipDto {
   joinedAt: string;
 }
 
+export interface AuthSessionDto {
+  id: string;
+  familyId: string;
+  userAgent: string;
+  ipAddress: string;
+  createdAt: string;
+  expiresAt: string;
+  revokedAt: string | null;
+  isCurrent: boolean;
+}
+
 export interface ApiMeta {
   page?: number;
   pageSize?: number;

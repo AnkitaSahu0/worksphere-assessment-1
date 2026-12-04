@@ -8,6 +8,7 @@ import { RegisterOrganizationForm } from '@/components/forms/RegisterOrganizatio
 import { CreateProjectForm } from '@/components/forms/CreateProjectForm';
 import { RoleShell } from '@/components/layout/RoleShell';
 import { MemberWorkspaceClient } from '@/components/workspaces/MemberWorkspaceClient';
+import { SecurityWorkspaceClient } from '@/components/workspaces/SecurityWorkspaceClient';
 
 const pushMock = jest.fn();
 const refreshMock = jest.fn();
@@ -272,5 +273,61 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /team members cannot modify priority/i,
     );
+  });
+
+  it('validates password complexity and triggers sign-out-all in SecurityWorkspaceClient', async () => {
+    const user = userEvent.setup();
+    const mockUser: AuthUser = {
+      id: 'usr-1',
+      organizationId: 'org-1',
+      organizationName: 'BharatCloud Tech',
+      organizationSlug: 'bharatcloud',
+      email: 'member@bharatcloud.in',
+      fullName: 'Priya Nair',
+      role: 'team_member',
+      jobTitle: 'Software Engineer',
+    };
+
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/auth/logout-all')) {
+        return mockJsonResponse(200, { data: { loggedOutAll: true }, requestId: 'req-lo' });
+      }
+      return mockJsonResponse(200, { data: [], requestId: 'req-s' });
+    });
+
+    renderWithQuery(
+      <SecurityWorkspaceClient
+        user={mockUser}
+        initialSessions={[
+          {
+            id: 'ses-1',
+            familyId: 'fam-1',
+            userAgent: 'Mozilla/5.0',
+            ipAddress: '127.0.0.1',
+            createdAt: '2026-12-04T08:00:00.000Z',
+            expiresAt: '2026-12-11T08:00:00.000Z',
+            revokedAt: null,
+            isCurrent: true,
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText(/current session/i)).toBeInTheDocument();
+
+    // Weak new password fails client Zod check
+    await user.type(screen.getByLabelText(/current password/i), 'WorkSphere!2026');
+    await user.type(screen.getByLabelText(/new password/i), 'lowercaseonly');
+    await user.click(screen.getByRole('button', { name: /update password/i }));
+    expect(
+      await screen.findByText(/new password must include at least one uppercase letter/i),
+    ).toBeInTheDocument();
+
+    // Sign out all devices calls /auth/logout-all and redirects to /login
+    await user.click(screen.getByRole('button', { name: /sign out all devices/i }));
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith('/login');
+    });
   });
 });

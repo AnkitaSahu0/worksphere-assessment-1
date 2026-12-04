@@ -1,6 +1,6 @@
-# WorkSphere — Assessments 01, 02 & 03: Frontend, Core Express API & Data Model
+# WorkSphere — Assessments 01, 02, 03 & 04: Frontend, Core API, Data Model & Auth/RBAC
 
-WorkSphere is a multi-tenant B2B SaaS work-management platform built for **Assessment 01 (Frontend Architecture)**, **Assessment 02 (Node.js/Express Core API)**, and **Assessment 03 (PostgreSQL Data Model)**. It pairs a **Next.js App Router** frontend with a layered **Node.js + Express** `/api/v1` REST API (`routes -> controllers -> services -> repositories -> validation -> middleware`) backed by normalized relational schemas, composite tenant foreign keys, optimistic concurrency control, and idempotent retries.
+WorkSphere is a multi-tenant B2B SaaS work-management platform built across **Assessment 01 (Frontend Architecture)**, **Assessment 02 (Node.js/Express Core API)**, **Assessment 03 (PostgreSQL Data Model)**, and **Assessment 04 (Authentication & Authorization)**. It pairs a **Next.js App Router** frontend with a layered **Node.js + Express** `/api/v1` REST API (`routes -> controllers -> services -> repositories -> validation -> middleware`) backed by normalized relational schemas, composite tenant foreign keys, optimistic concurrency control, idempotent retries, short-lived JWTs with `jti`/`token_version` revocation, family-scoped refresh-token rotation, login rate limiting, and server-side RBAC.
 
 ---
 
@@ -112,6 +112,7 @@ See [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) for captured test output and li
 
 - [Architecture & Trade-offs](docs/ARCHITECTURE.md)
 - [Data Model, Migrations & Concurrency (Assessment 03)](docs/DATA_MODEL.md)
+- [Authentication, Revocation & RBAC (Assessment 04)](docs/AUTH_SECURITY.md)
 - [OpenAPI 3.0 Specification](docs/openapi.yaml)
 - [Postman Collection](docs/WorkSphere.postman_collection.json)
 - [Captured Test Results](docs/TEST_RESULTS.md)

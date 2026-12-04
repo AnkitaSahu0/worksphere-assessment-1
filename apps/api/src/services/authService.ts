@@ -2,15 +2,21 @@ import crypto from 'node:crypto';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import type {
   AcceptInvitationInput,
+  AuthSessionDto,
   AuthUser,
+  ChangePasswordInput,
   RegisterOrganizationInput,
   UserRole,
 } from '@worksphere/shared';
 import type { AppConfig } from '../config/env';
 import { hashPassword, hashToken, verifyPassword } from '../db/password';
 import { type SqliteDb, withTransaction } from '../db/sqlite';
-import { conflict, forbidden, notFound, unauthorized } from '../utils/errors';
+import type { JwtAccessPayload } from '../middleware/auth';
+import { conflict, forbidden, notFound, tooManyRequests, unauthorized } from '../utils/errors';
 import { recordAuditLog } from './auditService';
+
+const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+const LOGIN_LOCKOUT_MS = 15 * 60 * 1000;
 
 interface UserJoinRow {
   id: string;
@@ -24,6 +30,12 @@ interface UserJoinRow {
   role: UserRole;
   status: string;
   job_title: string;
+  token_version: number;
+}
+
+export interface SessionClientMeta {
+  userAgent?: string;
+  ipAddress?: string;
 }
 
 function toAuthUser(row: UserJoinRow): AuthUser {
@@ -39,7 +51,7 @@ function toAuthUser(row: UserJoinRow): AuthUser {
   };
 }
 
-function signAccessToken(user: AuthUser, config: AppConfig): string {
+function signAccessToken(user: AuthUser, tokenVersion: number, config: AppConfig): string {
   const options: SignOptions = {
     expiresIn: config.jwtAccessTtl as SignOptions['expiresIn'],
   };
@@ -49,6 +61,8 @@ function signAccessToken(user: AuthUser, config: AppConfig): string {
       email: user.email,
       role: user.role,
       organizationId: user.organizationId,
+      jti: crypto.randomUUID(),
+      tv: tokenVersion,
       type: 'access',
     },
     config.jwtAccessSecret,
@@ -56,38 +70,99 @@ function signAccessToken(user: AuthUser, config: AppConfig): string {
   );
 }
 
-function issueRefreshToken(db: SqliteDb, userId: string, config: AppConfig): string {
+function issueRefreshToken(
+  db: SqliteDb,
+  userId: string,
+  config: AppConfig,
+  options?: { familyId?: string; meta?: SessionClientMeta },
+): string {
   const rawToken = crypto.randomBytes(48).toString('base64url');
   const tokenHash = hashToken(rawToken);
+  const familyId = options?.familyId ?? crypto.randomUUID();
   const expiresAt = new Date(
     Date.now() + config.jwtRefreshTtlDays * 24 * 60 * 60 * 1000,
   ).toISOString();
 
   db.prepare(
-    'INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)',
-  ).run(crypto.randomUUID(), userId, tokenHash, expiresAt);
+    `INSERT INTO refresh_tokens (id, user_id, token_hash, family_id, user_agent, ip_address, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    crypto.randomUUID(),
+    userId,
+    tokenHash,
+    familyId,
+    (options?.meta?.userAgent ?? '').slice(0, 255),
+    (options?.meta?.ipAddress ?? '').slice(0, 64),
+    expiresAt,
+  );
 
   return rawToken;
 }
 
+function checkLoginRateLimit(db: SqliteDb, normalizedEmail: string): void {
+  const row = db
+    .prepare('SELECT failed_count, locked_until FROM login_attempts WHERE email = ?')
+    .get(normalizedEmail) as { failed_count: number; locked_until: string | null } | undefined;
+
+  if (!row || !row.locked_until) return;
+  const lockedUntilMs = new Date(row.locked_until).getTime();
+  if (lockedUntilMs > Date.now()) {
+    throw tooManyRequests(
+      'Too many failed sign-in attempts. Please wait 15 minutes before trying again.',
+      'LOGIN_RATE_LIMITED',
+    );
+  }
+}
+
+function recordFailedLoginAttempt(db: SqliteDb, normalizedEmail: string): void {
+  const row = db
+    .prepare('SELECT failed_count, locked_until FROM login_attempts WHERE email = ?')
+    .get(normalizedEmail) as { failed_count: number; locked_until: string | null } | undefined;
+
+  const isExpiredLock =
+    row?.locked_until && new Date(row.locked_until).getTime() <= Date.now();
+  const nextCount = isExpiredLock ? 1 : (row?.failed_count ?? 0) + 1;
+  const lockedUntil =
+    nextCount >= MAX_FAILED_LOGIN_ATTEMPTS
+      ? new Date(Date.now() + LOGIN_LOCKOUT_MS).toISOString()
+      : null;
+
+  db.prepare(
+    `INSERT INTO login_attempts (email, failed_count, locked_until, updated_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(email) DO UPDATE SET
+       failed_count = excluded.failed_count,
+       locked_until = excluded.locked_until,
+       updated_at = excluded.updated_at`,
+  ).run(normalizedEmail, nextCount, lockedUntil, new Date().toISOString());
+}
+
+function clearLoginAttempts(db: SqliteDb, normalizedEmail: string): void {
+  db.prepare('DELETE FROM login_attempts WHERE email = ?').run(normalizedEmail);
+}
+
+const USER_SELECT = `
+  SELECT u.id, u.organization_id, o.name AS organization_name, o.slug AS organization_slug,
+         o.status AS organization_status, u.email, u.full_name, u.password_hash,
+         u.role, u.status, u.job_title, u.token_version
+  FROM users u
+  LEFT JOIN organizations o ON o.id = u.organization_id
+`;
+
 export function loginWithCredentials(
   db: SqliteDb,
   config: AppConfig,
-  input: { email: string; password: string; requestId: string },
+  input: { email: string; password: string; requestId: string; meta?: SessionClientMeta },
 ): { user: AuthUser; accessToken: string; refreshToken: string } {
   const normalizedEmail = input.email.trim().toLowerCase();
+  checkLoginRateLimit(db, normalizedEmail);
+
   const row = db
-    .prepare(
-      `SELECT u.id, u.organization_id, o.name AS organization_name, o.slug AS organization_slug,
-              o.status AS organization_status, u.email, u.full_name, u.password_hash,
-              u.role, u.status, u.job_title
-       FROM users u
-       LEFT JOIN organizations o ON o.id = u.organization_id
-       WHERE lower(u.email) = ?`,
-    )
+    .prepare(`${USER_SELECT} WHERE lower(u.email) = ?`)
     .get(normalizedEmail) as UserJoinRow | undefined;
 
   if (!row || !verifyPassword(input.password, row.password_hash)) {
+    recordFailedLoginAttempt(db, normalizedEmail);
     throw unauthorized('Invalid email or password', 'INVALID_CREDENTIALS');
   }
 
@@ -102,9 +177,11 @@ export function loginWithCredentials(
     );
   }
 
+  clearLoginAttempts(db, normalizedEmail);
+
   const user = toAuthUser(row);
-  const accessToken = signAccessToken(user, config);
-  const refreshToken = issueRefreshToken(db, user.id, config);
+  const accessToken = signAccessToken(user, row.token_version, config);
+  const refreshToken = issueRefreshToken(db, user.id, config, { meta: input.meta });
 
   recordAuditLog(db, {
     organizationId: user.organizationId,
@@ -125,6 +202,7 @@ export function rotateRefreshToken(
   config: AppConfig,
   rawRefreshToken: string | undefined,
   requestId: string,
+  meta?: SessionClientMeta,
 ): { user: AuthUser; accessToken: string; refreshToken: string } {
   if (!rawRefreshToken) {
     throw unauthorized('Refresh token is missing', 'REFRESH_MISSING');
@@ -133,10 +211,16 @@ export function rotateRefreshToken(
   const tokenHash = hashToken(rawRefreshToken);
   const tokenRow = db
     .prepare(
-      'SELECT id, user_id, expires_at, revoked_at FROM refresh_tokens WHERE token_hash = ?',
+      'SELECT id, user_id, family_id, expires_at, revoked_at FROM refresh_tokens WHERE token_hash = ?',
     )
     .get(tokenHash) as
-    | { id: string; user_id: string; expires_at: string; revoked_at: string | null }
+    | {
+        id: string;
+        user_id: string;
+        family_id: string | null;
+        expires_at: string;
+        revoked_at: string | null;
+      }
     | undefined;
 
   if (!tokenRow) {
@@ -144,14 +228,18 @@ export function rotateRefreshToken(
   }
 
   if (tokenRow.revoked_at) {
-    // Reuse of a revoked token triggers full session family revocation for safety.
-    db.prepare(
-      `UPDATE refresh_tokens SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL`,
-    ).run(tokenRow.user_id);
-    throw unauthorized(
-      'Refresh token has been revoked. Please sign in again.',
-      'REFRESH_REVOKED',
-    );
+    // Reuse of an already-rotated token revokes the entire token family + user sessions for safety.
+    const now = new Date().toISOString();
+    if (tokenRow.family_id) {
+      db.prepare(
+        'UPDATE refresh_tokens SET revoked_at = ? WHERE family_id = ? AND revoked_at IS NULL',
+      ).run(now, tokenRow.family_id);
+    } else {
+      db.prepare(
+        'UPDATE refresh_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL',
+      ).run(now, tokenRow.user_id);
+    }
+    throw unauthorized('Refresh token has been revoked. Please sign in again.', 'REFRESH_REVOKED');
   }
 
   if (new Date(tokenRow.expires_at).getTime() <= Date.now()) {
@@ -159,14 +247,7 @@ export function rotateRefreshToken(
   }
 
   const userRow = db
-    .prepare(
-      `SELECT u.id, u.organization_id, o.name AS organization_name, o.slug AS organization_slug,
-              o.status AS organization_status, u.email, u.full_name, u.password_hash,
-              u.role, u.status, u.job_title
-       FROM users u
-       LEFT JOIN organizations o ON o.id = u.organization_id
-       WHERE u.id = ?`,
-    )
+    .prepare(`${USER_SELECT} WHERE u.id = ?`)
     .get(tokenRow.user_id) as UserJoinRow | undefined;
 
   if (!userRow || userRow.status !== 'active') {
@@ -178,15 +259,28 @@ export function rotateRefreshToken(
   }
 
   const user = toAuthUser(userRow);
+  const familyId = tokenRow.family_id ?? crypto.randomUUID();
   const nextRefreshToken = withTransaction(db, () => {
-    db.prepare(`UPDATE refresh_tokens SET revoked_at = ? WHERE id = ?`).run(
-      new Date().toISOString(),
-      tokenRow.id,
-    );
-    return issueRefreshToken(db, user.id, config);
+    const now = new Date().toISOString();
+    const res = db
+      .prepare('UPDATE refresh_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL')
+      .run(now, tokenRow.id);
+
+    if (Number(res.changes) === 0) {
+      // Lost concurrent rotation race -> treat as token reuse and revoke family
+      db.prepare(
+        'UPDATE refresh_tokens SET revoked_at = ? WHERE family_id = ? AND revoked_at IS NULL',
+      ).run(now, familyId);
+      throw unauthorized(
+        'Refresh token has already been rotated. Please sign in again.',
+        'REFRESH_REVOKED',
+      );
+    }
+
+    return issueRefreshToken(db, user.id, config, { familyId, meta });
   });
 
-  const accessToken = signAccessToken(user, config);
+  const accessToken = signAccessToken(user, userRow.token_version, config);
   recordAuditLog(db, {
     organizationId: user.organizationId,
     actorId: user.id,
@@ -200,19 +294,51 @@ export function rotateRefreshToken(
   return { user, accessToken, refreshToken: nextRefreshToken };
 }
 
-export function revokeRefreshToken(
+export function revokeSessionTokens(
   db: SqliteDb,
-  rawRefreshToken: string | undefined,
-  actor?: { userId: string; email: string; organizationId: string | null },
-  requestId?: string,
+  config: AppConfig,
+  params: {
+    rawRefreshToken?: string;
+    rawAccessToken?: string | null;
+    actor?: { userId: string; email: string; organizationId: string | null };
+    requestId?: string;
+  },
 ): void {
-  if (rawRefreshToken) {
-    const tokenHash = hashToken(rawRefreshToken);
+  const now = new Date().toISOString();
+
+  if (params.rawRefreshToken) {
+    const tokenHash = hashToken(params.rawRefreshToken);
     db.prepare(
-      `UPDATE refresh_tokens SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL`,
-    ).run(new Date().toISOString(), tokenHash);
+      'UPDATE refresh_tokens SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL',
+    ).run(now, tokenHash);
   }
-  if (actor && requestId) {
+
+  let actor = params.actor;
+  if (params.rawAccessToken) {
+    try {
+      const payload = jwt.verify(params.rawAccessToken, config.jwtAccessSecret) as JwtAccessPayload;
+      if (payload.jti && payload.sub) {
+        const expIso = payload.exp
+          ? new Date(payload.exp * 1000).toISOString()
+          : new Date(Date.now() + 15 * 60 * 1000).toISOString();
+        db.prepare(
+          `INSERT OR IGNORE INTO revoked_access_tokens (jti, user_id, expires_at, revoked_at)
+           VALUES (?, ?, ?, ?)`,
+        ).run(payload.jti, payload.sub, expIso, now);
+      }
+      if (!actor && payload.sub) {
+        actor = {
+          userId: payload.sub,
+          email: payload.email,
+          organizationId: payload.organizationId,
+        };
+      }
+    } catch {
+      // Ignore already-expired or malformed access tokens on logout
+    }
+  }
+
+  if (actor && params.requestId) {
     recordAuditLog(db, {
       organizationId: actor.organizationId,
       actorId: actor.userId,
@@ -220,21 +346,159 @@ export function revokeRefreshToken(
       action: 'USER_SIGNED_OUT',
       resourceType: 'session',
       resourceId: actor.userId,
-      requestId,
+      requestId: params.requestId,
     });
   }
 }
 
+export function revokeAllUserSessions(
+  db: SqliteDb,
+  actor: { userId: string; email: string; organizationId: string | null },
+  requestId: string,
+): void {
+  const now = new Date().toISOString();
+  withTransaction(db, () => {
+    db.prepare('UPDATE users SET token_version = token_version + 1, updated_at = ? WHERE id = ?').run(
+      now,
+      actor.userId,
+    );
+    db.prepare(
+      'UPDATE refresh_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL',
+    ).run(now, actor.userId);
+
+    recordAuditLog(db, {
+      organizationId: actor.organizationId,
+      actorId: actor.userId,
+      actorEmail: actor.email,
+      action: 'SESSIONS_REVOKED_ALL',
+      resourceType: 'session',
+      resourceId: actor.userId,
+      requestId,
+    });
+  });
+}
+
+export function listUserSessions(
+  db: SqliteDb,
+  userId: string,
+  currentRefreshToken?: string,
+): AuthSessionDto[] {
+  const currentHash = currentRefreshToken ? hashToken(currentRefreshToken) : null;
+  const rows = db
+    .prepare(
+      `SELECT id, token_hash, family_id, user_agent, ip_address, created_at, expires_at, revoked_at
+       FROM refresh_tokens
+       WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?
+       ORDER BY created_at DESC`,
+    )
+    .all(userId, new Date().toISOString()) as unknown as {
+    id: string;
+    token_hash: string;
+    family_id: string | null;
+    user_agent: string;
+    ip_address: string;
+    created_at: string;
+    expires_at: string;
+    revoked_at: string | null;
+  }[];
+
+  return rows.map((row) => ({
+    id: row.id,
+    familyId: row.family_id ?? row.id,
+    userAgent: row.user_agent || 'Web Client',
+    ipAddress: row.ip_address || 'unknown',
+    createdAt: row.created_at,
+    expiresAt: row.expires_at,
+    revokedAt: row.revoked_at,
+    isCurrent: Boolean(currentHash && row.token_hash === currentHash),
+  }));
+}
+
+export function revokeSingleSession(
+  db: SqliteDb,
+  userId: string,
+  sessionId: string,
+  actor: { email: string; organizationId: string | null },
+  requestId: string,
+): void {
+  const row = db
+    .prepare('SELECT id, user_id, revoked_at FROM refresh_tokens WHERE id = ?')
+    .get(sessionId) as { id: string; user_id: string; revoked_at: string | null } | undefined;
+
+  if (!row) {
+    throw notFound('Session not found', 'SESSION_NOT_FOUND');
+  }
+  if (row.user_id !== userId) {
+    throw forbidden('Cannot revoke another user session', 'SESSION_FORBIDDEN');
+  }
+
+  db.prepare('UPDATE refresh_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL').run(
+    new Date().toISOString(),
+    sessionId,
+  );
+
+  recordAuditLog(db, {
+    organizationId: actor.organizationId,
+    actorId: userId,
+    actorEmail: actor.email,
+    action: 'SESSION_REVOKED',
+    resourceType: 'session',
+    resourceId: sessionId,
+    requestId,
+  });
+}
+
+export function changeUserPassword(
+  db: SqliteDb,
+  config: AppConfig,
+  userId: string,
+  input: ChangePasswordInput,
+  requestId: string,
+  meta?: SessionClientMeta,
+): { user: AuthUser; accessToken: string; refreshToken: string } {
+  const row = db.prepare(`${USER_SELECT} WHERE u.id = ?`).get(userId) as UserJoinRow | undefined;
+  if (!row) {
+    throw unauthorized('User not found', 'USER_NOT_FOUND');
+  }
+
+  if (!verifyPassword(input.currentPassword, row.password_hash)) {
+    throw unauthorized('Current password is incorrect', 'INVALID_CURRENT_PASSWORD');
+  }
+
+  const nextHash = hashPassword(input.newPassword);
+  const now = new Date().toISOString();
+  const nextVersion = row.token_version + 1;
+
+  const refreshToken = withTransaction(db, () => {
+    db.prepare(
+      'UPDATE users SET password_hash = ?, token_version = ?, updated_at = ? WHERE id = ?',
+    ).run(nextHash, nextVersion, now, userId);
+
+    db.prepare(
+      'UPDATE refresh_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL',
+    ).run(now, userId);
+
+    recordAuditLog(db, {
+      organizationId: row.organization_id,
+      actorId: userId,
+      actorEmail: row.email,
+      action: 'PASSWORD_CHANGED',
+      resourceType: 'user',
+      resourceId: userId,
+      requestId,
+    });
+
+    return issueRefreshToken(db, userId, config, { meta });
+  });
+
+  const user = toAuthUser(row);
+  const accessToken = signAccessToken(user, nextVersion, config);
+  return { user, accessToken, refreshToken };
+}
+
 export function getAuthUserById(db: SqliteDb, userId: string): AuthUser {
   const row = db
-    .prepare(
-      `SELECT u.id, u.organization_id, o.name AS organization_name, o.slug AS organization_slug,
-              o.status AS organization_status, u.email, u.full_name, u.password_hash,
-              u.role, u.status, u.job_title
-       FROM users u
-       LEFT JOIN organizations o ON o.id = u.organization_id
-       WHERE u.id = ?`,
-    )
+    .prepare(`${USER_SELECT} WHERE u.id = ?`)
     .get(userId) as UserJoinRow | undefined;
 
   if (!row) {
@@ -249,6 +513,7 @@ export function registerOrganizationAndOwner(
   config: AppConfig,
   input: RegisterOrganizationInput,
   requestId: string,
+  meta?: SessionClientMeta,
 ): { user: AuthUser; accessToken: string; refreshToken: string } {
   const slug = input.slug.trim().toLowerCase();
   const email = input.email.trim().toLowerCase();
@@ -300,8 +565,8 @@ export function registerOrganizationAndOwner(
   });
 
   const user = getAuthUserById(db, ownerId);
-  const accessToken = signAccessToken(user, config);
-  const refreshToken = issueRefreshToken(db, user.id, config);
+  const accessToken = signAccessToken(user, 1, config);
+  const refreshToken = issueRefreshToken(db, user.id, config, { meta });
   return { user, accessToken, refreshToken };
 }
 
@@ -310,6 +575,7 @@ export function acceptOrganizationInvitation(
   config: AppConfig,
   input: AcceptInvitationInput,
   requestId: string,
+  meta?: SessionClientMeta,
 ): { user: AuthUser; accessToken: string; refreshToken: string } {
   const email = input.email.trim().toLowerCase();
   const invitation = db
@@ -386,7 +652,7 @@ export function acceptOrganizationInvitation(
   });
 
   const user = getAuthUserById(db, userId);
-  const accessToken = signAccessToken(user, config);
-  const refreshToken = issueRefreshToken(db, user.id, config);
+  const accessToken = signAccessToken(user, 1, config);
+  const refreshToken = issueRefreshToken(db, user.id, config, { meta });
   return { user, accessToken, refreshToken };
 }

@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Shield,
   ShieldCheck,
   UserPlus,
   Users,
@@ -187,6 +188,13 @@ export function RoleShell({
             <p className="truncate text-[11px] text-slate-500">{user.email}</p>
           </div>
         </div>
+        <Link
+          href="/security"
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600"
+        >
+          <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Security &amp; Sessions</span>
+        </Link>
         <button
           type="button"
           onClick={handleSignOut}

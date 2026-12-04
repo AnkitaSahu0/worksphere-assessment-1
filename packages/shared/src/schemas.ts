@@ -268,3 +268,20 @@ export const createAttachmentSchema = z.object({
 });
 
 export type CreateAttachmentInput = z.infer<typeof createAttachmentSchema>;
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(8, 'Enter your current password').max(128),
+    newPassword: z
+      .string()
+      .min(8, 'New password must be at least 8 characters')
+      .max(128)
+      .regex(/[A-Z]/, 'New password must include at least one uppercase letter')
+      .regex(/[0-9]/, 'New password must include at least one number'),
+  })
+  .refine((data) => data.currentPassword !== data.newPassword, {
+    message: 'New password must be different from your current password',
+    path: ['newPassword'],
+  });
+
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

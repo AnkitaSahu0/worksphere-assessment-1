@@ -11,6 +11,8 @@ export interface AuthContext {
   fullName: string;
   role: UserRole;
   organizationId: string | null;
+  tokenVersion: number;
+  jti?: string;
 }
 
 declare global {
@@ -21,11 +23,14 @@ declare global {
   }
 }
 
-interface JwtAccessPayload {
+export interface JwtAccessPayload {
   sub: string;
   email: string;
   role: UserRole;
   organizationId: string | null;
+  jti?: string;
+  tv?: number;
+  exp?: number;
   type: 'access';
 }
 
@@ -60,9 +65,20 @@ export function createAuthMiddleware(config: AppConfig, db: SqliteDb) {
         return;
       }
 
+      if (payload.jti) {
+        const revoked = db
+          .prepare('SELECT jti FROM revoked_access_tokens WHERE jti = ?')
+          .get(payload.jti);
+        if (revoked) {
+          next(unauthorized('Access token has been revoked. Please sign in again.', 'ACCESS_REVOKED'));
+          return;
+        }
+      }
+
       const userRow = db
         .prepare(
-          `SELECT u.id, u.email, u.full_name, u.role, u.status, u.organization_id, o.status AS org_status
+          `SELECT u.id, u.email, u.full_name, u.role, u.status, u.organization_id,
+                  u.token_version, o.status AS org_status
            FROM users u
            LEFT JOIN organizations o ON o.id = u.organization_id
            WHERE u.id = ?`,
@@ -75,6 +91,7 @@ export function createAuthMiddleware(config: AppConfig, db: SqliteDb) {
             role: UserRole;
             status: string;
             organization_id: string | null;
+            token_version: number;
             org_status: string | null;
           }
         | undefined;
@@ -84,17 +101,25 @@ export function createAuthMiddleware(config: AppConfig, db: SqliteDb) {
         return;
       }
 
+      if (payload.tv !== undefined && payload.tv !== userRow.token_version) {
+        next(unauthorized('Session has been revoked. Please sign in again.', 'SESSION_REVOKED'));
+        return;
+      }
+
       if (userRow.organization_id && userRow.org_status !== 'active') {
         next(forbidden('Your organization is currently suspended', 'ORG_SUSPENDED'));
         return;
       }
 
+      // Always resolve authoritative role & tenant scope from the database, never trusting JWT claims alone.
       req.auth = {
         userId: userRow.id,
         email: userRow.email,
         fullName: userRow.full_name,
         role: userRow.role,
         organizationId: userRow.organization_id,
+        tokenVersion: userRow.token_version,
+        jti: payload.jti,
       };
       next();
     } catch {

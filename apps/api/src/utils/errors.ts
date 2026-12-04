@@ -43,3 +43,7 @@ export function notFound(message = 'Resource not found', code = 'NOT_FOUND'): Ap
 export function conflict(message: string, code = 'CONFLICT'): AppError {
   return new AppError(409, code, message);
 }
+
+export function tooManyRequests(message: string, code = 'TOO_MANY_REQUESTS'): AppError {
+  return new AppError(429, code, message);
+}

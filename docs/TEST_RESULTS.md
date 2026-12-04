@@ -1,45 +1,54 @@
-# Captured Test & Verification Results (Assessments 01, 02 & 03)
+# Captured Test, Migration, Typecheck, Lint & Build Results
 
-Captured on: `2026-12-04`  
-Environment: Windows (`Node.js v24.15.0`, `npm 11.12.1`)
+All checks below were executed on the Assessment 04 codebase (`E:\Assessment-1`) after final edits:
 
----
+## 1. TypeScript Builds (`@worksphere/shared`, `@worksphere/api`)
 
-## 1. Migrations, Typechecking & Linting
+- `npm run build --workspace=@worksphere/shared` -> **passed** (exit code `0`)
+- `npm run build --workspace=@worksphere/api` -> **passed** (exit code `0`)
 
-- `npm run build --workspace=@worksphere/shared`: **PASSED** (exit code `0`)
-- `npm run build --workspace=@worksphere/api`: **PASSED** (exit code `0`)
-- `npm run db:migrate --workspace=@worksphere/api`: **PASSED** (`001_initial_schema.sql`, `002_attachments_concurrency_and_audit.sql` tracked with SHA-256 checksums)
-- `npm run typecheck`: **PASSED** across `@worksphere/shared`, `@worksphere/api`, and `@worksphere/web` (exit code `0`)
-- `npm run lint`: **PASSED** (`✔ No ESLint warnings or errors`)
-
----
-
-## 2. Production Next.js Build (`npm run build --workspace=@worksphere/web`)
+## 2. Database Migrations (`@worksphere/api`)
 
 ```text
-> @worksphere/web@1.0.0 build
-> next build
+> @worksphere/api@1.0.0 db:migrate
+> tsx src/db/migrate.ts
 
-   ▲ Next.js 15.2.3
-
-   Creating an optimized production build ...
- ✓ Compiled successfully
-   Linting and checking validity of types ...
-   Collecting page data ...
-   Generating static pages (28/28)
- ✓ Generating static pages (28/28)
-   Finalizing page optimization ...
-   Collecting build traces ...
+{
+  "sqlitePath": "./data/worksphere.db",
+  "postgresMigrationFilesFound": [
+    "001_initial_schema.sql",
+    "002_attachments_concurrency_and_audit.sql",
+    "003_auth_sessions_and_revocation.sql"
+  ],
+  "appliedMigrations": [
+    { "version": "001", "name": "001_initial_schema.sql" },
+    { "version": "002", "name": "002_attachments_concurrency_and_audit.sql" },
+    { "version": "003", "name": "003_auth_sessions_and_revocation.sql" }
+  ]
+}
+Migration check complete: { applied: [], skipped: [] }
 ```
 
----
+## 3. Workspace Typecheck & Lint
 
-## 3. Express API Automated Tests (`npm run test --workspace=@worksphere/api`)
+- `npm run typecheck` (`@worksphere/shared`, `@worksphere/api`, `@worksphere/web`) -> **passed** (exit code `0`)
+- `npm run lint` (`next lint` in `@worksphere/web`) -> **passed** (`✔ No ESLint warnings or errors`)
 
-Framework: **Jest + Supertest** (`api.test.ts` + `data-model.test.ts`)
+## 4. API Automated Tests (`@worksphere/api`)
 
 ```text
+> @worksphere/api@1.0.0 test
+> jest --runInBand --verbose
+
+PASS src/__tests__/auth-security.test.ts (6.175 s)
+  Assessment 04 — Authentication, Token Lifecycle, Revocation & Record-Level Authorization
+    √ rejects unauthenticated requests across all protected resource endpoints with 401
+    √ immediately revokes both access JWT (via jti) and refresh token on logout
+    √ invalidates all existing device sessions on logout-all and single session revocation
+    √ rotates sessions and blocks old password after change-password (main path & invalid input)
+    √ rejects expired/tampered JWTs and ignores forged role/organizationId claims in tokens
+    √ locks login temporarily after 5 consecutive failed attempts (429 failure path)
+
 PASS src/__tests__/data-model.test.ts
   Assessment 03 — Data Model, Migrations, Constraints, Concurrency & Attachments
     √ tracks schema migrations with checksums and ships matching PostgreSQL migration files
@@ -61,18 +70,17 @@ PASS src/__tests__/api.test.ts
     √ registers a new organization self-service, activates an invitation, and enforces task delete RBAC
     √ supports teams, milestones, task comments, and activity history with validation and tenant isolation
 
-Test Suites: 2 passed, 2 total
-Tests:       15 passed, 15 total
+Test Suites: 3 passed, 3 total
+Tests:       21 passed, 21 total
 ```
 
----
-
-## 4. Next.js Frontend Automated Tests (`npm run test --workspace=@worksphere/web`)
-
-Framework: **Jest + React Testing Library** (`apps/web/src/__tests__/frontend.test.tsx`)
+## 5. Web Automated Tests (`@worksphere/web`)
 
 ```text
-PASS src/__tests__/frontend.test.tsx
+> @worksphere/web@1.0.0 test
+> jest --runInBand --verbose
+
+PASS src/__tests__/frontend.test.tsx (6.602 s)
   WorkSphere Frontend Architecture (Assessment 01)
     √ validates invalid email/password on LoginForm before submitting
     √ submits LoginForm, redirects to role home, and renders safe error on 401 failure path
@@ -80,7 +88,12 @@ PASS src/__tests__/frontend.test.tsx
     √ renders accessible role navigation shell with active route indicator and mobile drawer
     √ validates CreateProjectForm inputs and surfaces backend conflict error safely
     √ allows team members to update assigned task status and displays backend 403 errors safely
+    √ validates password complexity and triggers sign-out-all in SecurityWorkspaceClient
 
 Test Suites: 1 passed, 1 total
-Tests:       6 passed, 6 total
+Tests:       7 passed, 7 total
 ```
+
+## 6. Next.js Production Build (`@worksphere/web`)
+
+- `npm run build --workspace=@worksphere/web` -> **passed** (exit code `0`, `✓ Compiled successfully`, `Generating static pages (29/29)`, including `/security` and `/api/v1/[...path]`).

@@ -229,6 +229,34 @@ CREATE INDEX IF NOT EXISTS idx_activity_org_created ON activity_events(organizat
 CREATE INDEX IF NOT EXISTS idx_idempotency_created ON idempotency_keys(created_at);
 `,
   },
+  {
+    version: '003',
+    name: '003_auth_sessions_and_revocation.sql',
+    sql: `
+ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1;
+
+ALTER TABLE refresh_tokens ADD COLUMN family_id TEXT;
+ALTER TABLE refresh_tokens ADD COLUMN user_agent TEXT NOT NULL DEFAULT '';
+ALTER TABLE refresh_tokens ADD COLUMN ip_address TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS revoked_access_tokens (
+  jti TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TEXT NOT NULL,
+  revoked_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS login_attempts (
+  email TEXT PRIMARY KEY,
+  failed_count INTEGER NOT NULL DEFAULT 0 CHECK (failed_count >= 0),
+  locked_until TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_refresh_family ON refresh_tokens(family_id, revoked_at);
+CREATE INDEX IF NOT EXISTS idx_revoked_jti_exp ON revoked_access_tokens(expires_at);
+`,
+  },
 ];
 
 export function withTransaction<T>(db: SqliteDb, fn: () => T): T {
