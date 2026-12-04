@@ -66,6 +66,19 @@ export function createApp(config: AppConfig, db: SqliteDb): Express {
   }
 
   const v1 = Router();
+  v1.get('/openapi.json', (_req, res) => {
+    if (!openApiDoc) {
+      res.status(404).json({
+        error: {
+          code: 'OPENAPI_SPEC_NOT_FOUND',
+          message: 'OpenAPI specification document is unavailable',
+          requestId: res.req.requestId,
+        },
+      });
+      return;
+    }
+    res.status(200).json(openApiDoc);
+  });
   v1.use('/', createHealthRouter(db));
   v1.use('/auth', createAuthRouter(config, db));
   v1.use('/platform', createPlatformRouter(config, db));

@@ -206,3 +206,23 @@ def test_failure_path_unexpected_exception_hides_stack_trace() -> None:
     assert body["error"]["code"] == "INTERNAL_ANALYTICS_ERROR"
     assert "Traceback" not in res.text
     assert "sensitive internal" not in res.text
+
+
+def test_openapi_swagger_documentation_and_version_header() -> None:
+    client = TestClient(create_app(_make_settings()))
+
+    spec_res = client.get("/openapi.json")
+    assert spec_res.status_code == 200
+    assert spec_res.headers.get("X-API-Version") == "v1"
+    spec = spec_res.json()
+    schemes = spec["components"]["securitySchemes"]
+    assert "APIKeyHeader" in schemes
+    assert "HTTPBearer" in schemes
+    responses = spec["paths"]["/api/v1/analytics/overview"]["post"]["responses"]
+    assert "401" in responses
+    assert "403" in responses
+    assert "422" in responses
+
+    docs_res = client.get("/docs")
+    assert docs_res.status_code == 200
+    assert "SwaggerUIBundle" in docs_res.text
