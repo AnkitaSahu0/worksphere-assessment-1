@@ -1,9 +1,16 @@
-import { loadConfig } from './config/env';
+import { loadConfig, validateRuntimeConfig } from './config/env';
 import { createDatabase } from './db/sqlite';
 import { createApp } from './app';
 import { logger } from './utils/logger';
 
 const config = loadConfig();
+if (process.env.STRICT_ENV_VALIDATION === 'true') {
+  const issues = validateRuntimeConfig(config);
+  if (issues.length > 0) {
+    logger.error('Startup blocked by strict environment validation', { issues });
+    process.exit(1);
+  }
+}
 const db = createDatabase(config.sqlitePath);
 const app = createApp(config, db);
 

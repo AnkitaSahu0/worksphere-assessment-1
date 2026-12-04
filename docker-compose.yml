@@ -2,62 +2,141 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: worksphere
-      POSTGRES_PASSWORD: worksphere_dev_pass
-      POSTGRES_DB: worksphere
-    ports:
-      - "5432:5432"
+      POSTGRES_USER: ${POSTGRES_USER:-worksphere}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-worksphere_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-worksphere}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./db/postgres/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+      - ./db/postgres/migrations:/docker-entrypoint-initdb.d:ro
+    networks:
+      - worksphere_internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U worksphere -d worksphere"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-worksphere} -d ${POSTGRES_DB:-worksphere}"]
       interval: 5s
       timeout: 5s
       retries: 5
 
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    networks:
+      - worksphere_internal
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 5
 
+  analytics:
+    build:
+      context: .
+      dockerfile: services/analytics/Dockerfile
+    environment:
+      ANALYTICS_PORT: 8001
+      ANALYTICS_SERVICE_KEY: ${ANALYTICS_SERVICE_KEY:-dev-analytics-service-key-2026}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-only-worksphere-access-secret-key-2026}
+    networks:
+      - worksphere_internal
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
   api:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
     environment:
-      NODE_ENV: production
+      NODE_ENV: ${NODE_ENV:-production}
       API_PORT: 4000
-      CORS_ORIGIN: http://localhost:3000
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
       DB_DRIVER: sqlite
       SQLITE_PATH: /app/data/worksphere.db
-      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-in-production-access-32chars}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-in-production-refresh-32chars}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-worksphere}:${POSTGRES_PASSWORD:-worksphere_dev_pass}@postgres:5432/${POSTGRES_DB:-worksphere}
+      REDIS_URL: redis://redis:6379
+      ANALYTICS_SERVICE_URL: http://analytics:8001
+      ANALYTICS_SERVICE_KEY: ${ANALYTICS_SERVICE_KEY:-dev-analytics-service-key-2026}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-only-worksphere-access-secret-key-2026}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-only-worksphere-refresh-secret-key-2026}
+      WEBHOOK_SIGNING_SECRET: ${WEBHOOK_SIGNING_SECRET:-dev-only-worksphere-webhook-signing-secret-2026}
+      STORAGE_SIGNING_SECRET: ${STORAGE_SIGNING_SECRET:-dev-only-worksphere-storage-signing-secret-2026}
+      STRICT_ENV_VALIDATION: ${STRICT_ENV_VALIDATION:-false}
     ports:
       - "4000:4000"
+    volumes:
+      - api_data:/app/data
+    networks:
+      - worksphere_internal
+      - worksphere_edge
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      analytics:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["node", "apps/api/dist/worker.js"]
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      SQLITE_PATH: /app/data/worksphere.db
+      REDIS_URL: redis://redis:6379
+      WORKER_POLL_MS: ${WORKER_POLL_MS:-5000}
+      STRICT_ENV_VALIDATION: ${STRICT_ENV_VALIDATION:-false}
+    volumes:
+      - api_data:/app/data
+    networks:
+      - worksphere_internal
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'dist/worker.js' >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
 
   web:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
     environment:
-      NODE_ENV: production
-      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+      NODE_ENV: ${NODE_ENV:-production}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
       INTERNAL_API_URL: http://api:4000/api/v1
     ports:
       - "3000:3000"
+    networks:
+      - worksphere_edge
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
 
 volumes:
   postgres_data:
+  redis_data:
+  api_data:
+
+networks:
+  worksphere_internal:
+    driver: bridge
+    internal: true
+  worksphere_edge:
+    driver: bridge
