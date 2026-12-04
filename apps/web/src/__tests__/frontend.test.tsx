@@ -175,6 +175,14 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
     expect(openBtn).toHaveAttribute('aria-expanded', 'false');
     await user.click(openBtn);
     expect(openBtn).toHaveAttribute('aria-expanded', 'true');
+
+    fetchMock.mockResolvedValueOnce(mockJsonResponse(200, { data: { loggedOut: true }, requestId: 'req-out' }));
+    const logoutBtn = screen.getByRole('button', { name: /^logout$/i });
+    expect(logoutBtn).toBeInTheDocument();
+    await user.click(logoutBtn);
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith('/login');
+    });
   });
 
   it('validates CreateProjectForm inputs and surfaces backend conflict error safely', async () => {

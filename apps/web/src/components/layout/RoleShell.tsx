@@ -177,7 +177,7 @@ export function RoleShell({
         )}
       </div>
 
-      <nav aria-label="Primary workspace navigation" className="flex-1 space-y-1 p-3">
+      <nav aria-label="Primary workspace navigation" className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
         {navItems.map((item) => {
           const Icon = ICONS[item.icon];
           const isActive =
@@ -277,28 +277,28 @@ export function RoleShell({
 
       {/* Main area */}
       <div className="flex min-h-screen flex-col lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur-xs sm:gap-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
               aria-expanded={mobileOpen}
               aria-controls="mobile-nav-drawer"
-              className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600 lg:hidden"
+              className="shrink-0 rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600 lg:hidden"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <span className="hidden font-medium text-slate-700 sm:inline">
+            <div className="flex min-w-0 items-center gap-2 text-xs text-slate-500">
+              <span className="hidden truncate font-medium text-slate-700 sm:inline">
                 {user.organizationName ?? 'WorkSphere Platform'}
               </span>
               <span className="hidden text-slate-300 sm:inline">/</span>
-              <span>{user.jobTitle || accent.workspaceTag}</span>
+              <span className="truncate">{user.jobTitle || accent.workspaceTag}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             {user.organizationId && sseLive && (
               <span
                 title={liveSummary ?? 'Live updates connected'}
@@ -309,6 +309,16 @@ export function RoleShell({
               </span>
             )}
             <RoleBadge role={user.role} />
+            <button
+              type="button"
+              onClick={handleSignOut}
+              disabled={signingOut}
+              aria-label="Logout"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-60"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{signingOut ? 'Logging out...' : 'Logout'}</span>
+            </button>
           </div>
         </header>
 
