@@ -103,11 +103,66 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS teams (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  lead_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (organization_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS team_members (
+  team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  added_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (team_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS milestones (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  due_date TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_progress', 'completed')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS comments (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  author_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS activity_events (
+  id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  actor_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  actor_name TEXT NOT NULL,
+  entity_type TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_users_org_role ON users(organization_id, role);
 CREATE INDEX IF NOT EXISTS idx_projects_org_status ON projects(organization_id, status);
 CREATE INDEX IF NOT EXISTS idx_tasks_org_project ON tasks(organization_id, project_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_assignee ON tasks(organization_id, assignee_id, status);
 CREATE INDEX IF NOT EXISTS idx_audit_org_created ON audit_logs(organization_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_milestones_org_project ON milestones(organization_id, project_id);
+CREATE INDEX IF NOT EXISTS idx_comments_org_task ON comments(organization_id, task_id, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_activity_org_created ON activity_events(organization_id, created_at DESC);
 `;
 
 export function withTransaction<T>(db: SqliteDb, fn: () => T): T {
@@ -538,6 +593,195 @@ export function seedIfEmpty(db: SqliteDb): void {
       JSON.stringify({ activeOrganizations: 2 }),
       'req-seed-005',
       '2026-12-02T08:00:00.000Z',
+    );
+
+    const insertTeam = db.prepare(
+      'INSERT INTO teams (id, organization_id, name, description, lead_user_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    );
+    insertTeam.run(
+      'team-bharat-001',
+      orgBharatId,
+      'Product Engineering',
+      'Builds customer portal features, dashboards, and mobile layouts.',
+      bharatPmId,
+      '2026-09-20T09:00:00.000Z',
+      '2026-09-20T09:00:00.000Z',
+    );
+    insertTeam.run(
+      'team-bharat-002',
+      orgBharatId,
+      'Operations & Delivery',
+      'Manages workflow automation rules, reporting, and client onboarding.',
+      bharatOwnerId,
+      '2026-09-22T11:00:00.000Z',
+      '2026-09-22T11:00:00.000Z',
+    );
+    insertTeam.run(
+      'team-nak-001',
+      orgNakshatraId,
+      'Clinic Systems Team',
+      'Coordinates branch appointment schedules and patient intake tracking.',
+      nakPmId,
+      '2026-10-05T10:00:00.000Z',
+      '2026-10-05T10:00:00.000Z',
+    );
+
+    const insertTeamMember = db.prepare(
+      'INSERT INTO team_members (team_id, user_id, added_at) VALUES (?, ?, ?)',
+    );
+    insertTeamMember.run('team-bharat-001', bharatPmId, '2026-09-20T09:00:00.000Z');
+    insertTeamMember.run('team-bharat-001', bharatMemberId, '2026-09-20T09:05:00.000Z');
+    insertTeamMember.run('team-bharat-001', bharatMember2Id, '2026-09-20T09:10:00.000Z');
+    insertTeamMember.run('team-bharat-002', bharatOwnerId, '2026-09-22T11:00:00.000Z');
+    insertTeamMember.run('team-bharat-002', bharatPmId, '2026-09-22T11:05:00.000Z');
+    insertTeamMember.run('team-nak-001', nakPmId, '2026-10-05T10:00:00.000Z');
+    insertTeamMember.run('team-nak-001', nakMemberId, '2026-10-05T10:05:00.000Z');
+
+    const insertMilestone = db.prepare(
+      'INSERT INTO milestones (id, organization_id, project_id, title, description, due_date, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    );
+    insertMilestone.run(
+      'ms-bharat-001',
+      orgBharatId,
+      'prj-bharat-001',
+      'Phase 1: Navigation & Welcome Screens',
+      'Complete mobile drawer, role navigation, and onboarding welcome screens.',
+      '2026-12-10',
+      'in_progress',
+      '2026-10-16T09:00:00.000Z',
+      '2026-12-01T10:00:00.000Z',
+    );
+    insertMilestone.run(
+      'ms-bharat-002',
+      orgBharatId,
+      'prj-bharat-001',
+      'Phase 2: Dashboard Launch',
+      'Publish updated project summary cards and team metrics to all clients.',
+      '2026-12-28',
+      'open',
+      '2026-10-16T09:10:00.000Z',
+      '2026-10-16T09:10:00.000Z',
+    );
+    insertMilestone.run(
+      'ms-bharat-003',
+      orgBharatId,
+      'prj-bharat-002',
+      'Automated Reminder Rollout',
+      'Enable deadline email reminders for project teams.',
+      '2026-12-18',
+      'open',
+      '2026-11-02T11:00:00.000Z',
+      '2026-11-02T11:00:00.000Z',
+    );
+    insertMilestone.run(
+      'ms-nak-001',
+      orgNakshatraId,
+      'prj-nak-001',
+      'Branch Slot Review',
+      'Verify morning and evening clinic booking schedules.',
+      '2027-01-15',
+      'in_progress',
+      '2026-10-19T10:00:00.000Z',
+      '2026-11-28T10:00:00.000Z',
+    );
+
+    const insertComment = db.prepare(
+      'INSERT INTO comments (id, organization_id, task_id, author_id, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    );
+    insertComment.run(
+      'cmt-bharat-001',
+      orgBharatId,
+      'tsk-bharat-001',
+      bharatPmId,
+      'Priya, please check that the sidebar drawer closes cleanly when pressing Escape on mobile.',
+      '2026-11-29T10:15:00.000Z',
+      '2026-11-29T10:15:00.000Z',
+    );
+    insertComment.run(
+      'cmt-bharat-002',
+      orgBharatId,
+      'tsk-bharat-001',
+      bharatMemberId,
+      'Verified on phone and tablet widths. Testing keyboard focus states next.',
+      '2026-11-30T14:20:00.000Z',
+      '2026-11-30T14:20:00.000Z',
+    );
+    insertComment.run(
+      'cmt-bharat-003',
+      orgBharatId,
+      'tsk-bharat-002',
+      bharatMember2Id,
+      'Updated the project progress bar and due date layout; ready for review.',
+      '2026-12-02T09:35:00.000Z',
+      '2026-12-02T09:35:00.000Z',
+    );
+    insertComment.run(
+      'cmt-nak-001',
+      orgNakshatraId,
+      'tsk-nak-001',
+      nakPmId,
+      'Sneha, please share the updated branch slot count before Friday.',
+      '2026-12-01T11:00:00.000Z',
+      '2026-12-01T11:00:00.000Z',
+    );
+
+    const insertActivity = db.prepare(
+      'INSERT INTO activity_events (id, organization_id, actor_id, actor_name, entity_type, entity_id, event_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    );
+    insertActivity.run(
+      'act-bharat-001',
+      orgBharatId,
+      bharatPmId,
+      'Vikram Deshmukh',
+      'project',
+      'prj-bharat-001',
+      'project.created',
+      'Created project Customer Portal Redesign (WEB)',
+      '2026-10-15T09:00:00.000Z',
+    );
+    insertActivity.run(
+      'act-bharat-002',
+      orgBharatId,
+      bharatOwnerId,
+      'Ananya Iyer',
+      'team',
+      'team-bharat-001',
+      'team.created',
+      'Created team Product Engineering with 3 members',
+      '2026-09-20T09:00:00.000Z',
+    );
+    insertActivity.run(
+      'act-bharat-003',
+      orgBharatId,
+      bharatMemberId,
+      'Priya Nair',
+      'task',
+      'tsk-bharat-003',
+      'task.completed',
+      'Completed task Finalize onboarding welcome screens',
+      '2026-11-30T17:15:00.000Z',
+    );
+    insertActivity.run(
+      'act-bharat-004',
+      orgBharatId,
+      bharatMember2Id,
+      'Rohan Kulkarni',
+      'comment',
+      'tsk-bharat-002',
+      'comment.created',
+      'Commented on Update project summary cards on dashboard',
+      '2026-12-02T09:35:00.000Z',
+    );
+    insertActivity.run(
+      'act-nak-001',
+      orgNakshatraId,
+      nakPmId,
+      'Aditya Rao',
+      'project',
+      'prj-nak-001',
+      'project.created',
+      'Created project Clinic Appointment Scheduler (CLINIC)',
+      '2026-10-18T10:00:00.000Z',
     );
   });
 }

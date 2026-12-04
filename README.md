@@ -1,6 +1,6 @@
-# WorkSphere — Assessment 01: Frontend Architecture & Core Multi-Tenant API
+# WorkSphere — Assessments 01 & 02: Frontend Architecture & Node.js/Express Core API
 
-WorkSphere is a multi-tenant B2B SaaS work-management platform built for **Assessment 01 (Frontend Architecture)** of the WorkSphere project brief. It pairs a **Next.js App Router** frontend with a **Node.js + Express** REST API that enforces authentication, role-based access control (RBAC), input validation, and strict organization tenant isolation on the server.
+WorkSphere is a multi-tenant B2B SaaS work-management platform built for **Assessment 01 (Frontend Architecture)** and **Assessment 02 (Node.js/Express Core API)**. It pairs a **Next.js App Router** frontend with a layered **Node.js + Express** `/api/v1` REST API (`routes -> controllers -> services -> repositories -> validation -> middleware`) enforcing authentication, RBAC, and strict organization isolation on the server.
 
 ---
 
@@ -8,10 +8,15 @@ WorkSphere is a multi-tenant B2B SaaS work-management platform built for **Asses
 
 Per the assessment guidelines (*"A partial or mocked implementation must be clearly identified"*):
 
-- **Fully implemented and live-enforced (Assessment 01)**:
+- **Fully implemented and live-enforced (Assessments 01 & 02)**:
   - Responsive Next.js 15 App Router UI with role-specific layouts for **Platform Administrator** (`/platform`), **Organization Owner** (`/owner`), **Project Manager** (`/manager`), **Team Member** (`/member`), and **Compliance Auditor** (`/auditor`).
-  - Deliberate Server Component auth guards (`requireServerRole`) & initial data hydration paired with TanStack Query + React Hook Form + Zod Client Component islands.
-  - Express `/api/v1` REST API with JWT access tokens, rotating database-backed refresh tokens (`HttpOnly` cookies + `Bearer` header support), RBAC permission middleware, tenant isolation, structured JSON logging, `X-Request-Id` correlation, `/api/v1/health` & `/api/v1/ready`, and OpenAPI/Swagger UI (`/api/docs`).
+  - Versioned Express `/api/v1` REST APIs with separated **routes**, **controllers**, **services**, **repositories**, **validation** (Zod), and **middleware** for:
+    - **Organizations & Invitations** (`/api/v1/platform/organizations`, `/api/v1/org/members`, `/api/v1/org/invitations`, `/api/v1/auth/register-organization`, `/api/v1/auth/accept-invite`)
+    - **Teams** (`/api/v1/teams`, `/api/v1/teams/:teamId/members`)
+    - **Projects & Milestones** (`/api/v1/projects`, `/api/v1/projects/:projectId/milestones`, `/api/v1/milestones/:milestoneId`)
+    - **Tasks & Comments** (`/api/v1/tasks`, `/api/v1/tasks/:taskId/comments`, `/api/v1/comments/:commentId`)
+    - **Activity History & Audit Logs** (`/api/v1/activity`, `/api/v1/org/audit-logs`, `/api/v1/platform/audit-logs`)
+  - JWT access tokens + rotating database-backed refresh tokens (`HttpOnly` cookies + `Bearer` header support), RBAC permission middleware, tenant isolation, structured JSON logging, `X-Request-Id` correlation, `/api/v1/health` & `/api/v1/ready`, and OpenAPI/Swagger UI (`/api/docs`).
 - **Database persistence trade-off for zero-config local evaluation**:
   - The production PostgreSQL schema (`db/postgres/001_init.sql`) and `docker-compose.yml` (PostgreSQL 16 + Redis 7) are included in the repository.
   - For immediate local evaluation without requiring a running PostgreSQL daemon, the Express API defaults to `DB_DRIVER=sqlite` using Node.js 24's built-in `node:sqlite` (`DatabaseSync`) with foreign keys, check constraints, transactions, and deterministic seed data across two isolated tenants (**BharatCloud Tech** and **Nakshatra Health**).

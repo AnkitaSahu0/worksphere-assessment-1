@@ -2,11 +2,18 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckSquare, FolderKanban, Plus, Search, Trash2 } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { CheckSquare, Flag, FolderKanban, MessageSquare, Plus, Search, Trash2 } from 'lucide-react';
 import {
+  createMilestoneSchema,
+  MILESTONE_STATUSES,
   PROJECT_STATUSES,
   TASK_STATUSES,
+  type CreateMilestoneInput,
   type MemberDto,
+  type MilestoneDto,
+  type MilestoneStatus,
   type ProjectDto,
   type ProjectStatus,
   type TaskDto,
@@ -15,7 +22,13 @@ import {
 import { ApiClientError, apiRequest } from '@/lib/api-client';
 import { MetricCard } from '@/components/ui/MetricCard';
 import { Modal } from '@/components/ui/Modal';
-import { FormAlert } from '@/components/ui/FormPrimitives';
+import {
+  FormAlert,
+  FormField,
+  inputClassName,
+  inputErrorClassName,
+  SubmitButton,
+} from '@/components/ui/FormPrimitives';
 import {
   PriorityBadge,
   ProjectStatusBadge,
@@ -23,6 +36,7 @@ import {
 } from '@/components/ui/StatusBadge';
 import { CreateProjectForm } from '@/components/forms/CreateProjectForm';
 import { CreateTaskForm } from '@/components/forms/CreateTaskForm';
+import { TaskCommentsModal } from './TaskCommentsModal';
 
 export function DeliveryWorkspaceClient({
   initialProjects,
@@ -40,6 +54,9 @@ export function DeliveryWorkspaceClient({
   const queryClient = useQueryClient();
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [taskModalOpen, setTaskModalOpen] = useState(false);
+  const [milestoneModalOpen, setMilestoneModalOpen] = useState(false);
+  const [milestoneProjectId, setMilestoneProjectId] = useState(initialProjects[0]?.id ?? '');
+  const [activeCommentTask, setActiveCommentTask] = useState<TaskDto | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -48,12 +65,56 @@ export function DeliveryWorkspaceClient({
     queryKey: ['projects'],
     queryFn: () => apiRequest<ProjectDto[]>('/projects'),
     initialData: initialProjects,
+    staleTime: 30_000,
   });
 
   const tasksQuery = useQuery({
     queryKey: ['tasks'],
     queryFn: () => apiRequest<TaskDto[]>('/tasks'),
     initialData: initialTasks,
+    staleTime: 30_000,
+  });
+
+  const milestonesQuery = useQuery({
+    queryKey: ['milestones'],
+    queryFn: () => apiRequest<MilestoneDto[]>('/milestones'),
+    staleTime: 30_000,
+  });
+
+  const milestoneForm = useForm<CreateMilestoneInput>({
+    resolver: zodResolver(createMilestoneSchema),
+    defaultValues: { title: '', description: '', dueDate: '2026-12-28', status: 'open' },
+  });
+
+  async function onCreateMilestone(values: CreateMilestoneInput) {
+    if (!milestoneProjectId) return;
+    setErrorMessage(null);
+    try {
+      await apiRequest<MilestoneDto>(`/projects/${milestoneProjectId}/milestones`, {
+        method: 'POST',
+        body: JSON.stringify(values),
+      });
+      milestoneForm.reset();
+      setMilestoneModalOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['milestones'] });
+    } catch (err) {
+      setErrorMessage(err instanceof ApiClientError ? err.message : 'Unable to create milestone');
+    }
+  }
+
+  const updateMilestoneMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: MilestoneStatus }) =>
+      apiRequest<MilestoneDto>(`/milestones/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }),
+    onSuccess: () => {
+      setErrorMessage(null);
+      queryClient.invalidateQueries({ queryKey: ['milestones'] });
+    },
+    onError: (err) => {
+      setErrorMessage(err instanceof ApiClientError ? err.message : 'Unable to update milestone');
+    },
   });
 
   const updateTaskMutation = useMutation({
@@ -159,6 +220,17 @@ export function DeliveryWorkspaceClient({
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>New project</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMilestoneProjectId((prev) => prev || projects[0]?.id || '');
+                setMilestoneModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600"
+            >
+              <Flag className="h-4 w-4" aria-hidden="true" />
+              <span>New milestone</span>
             </button>
             <button
               type="button"
@@ -341,11 +413,9 @@ export function DeliveryWorkspaceClient({
                   <th scope="col" className="px-5 py-3">
                     Status
                   </th>
-                  {canManage && (
-                    <th scope="col" className="px-5 py-3 text-right">
-                      Action
-                    </th>
-                  )}
+                  <th scope="col" className="px-5 py-3 text-right">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 bg-white">
@@ -419,19 +489,30 @@ export function DeliveryWorkspaceClient({
                         <TaskStatusBadge status={task.status} />
                       )}
                     </td>
-                    {canManage && (
-                      <td className="px-5 py-3.5 text-right">
+                    <td className="px-5 py-3.5 text-right">
+                      <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
-                          disabled={deleteTaskMutation.isPending}
-                          onClick={() => deleteTaskMutation.mutate(task.id)}
-                          aria-label={`Delete ${task.title}`}
-                          className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                          onClick={() => setActiveCommentTask(task)}
+                          aria-label={`Comments for ${task.title}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                         >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Comments</span>
                         </button>
-                      </td>
-                    )}
+                        {canManage && (
+                          <button
+                            type="button"
+                            disabled={deleteTaskMutation.isPending}
+                            onClick={() => deleteTaskMutation.mutate(task.id)}
+                            aria-label={`Delete ${task.title}`}
+                            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -440,8 +521,153 @@ export function DeliveryWorkspaceClient({
         </section>
       )}
 
+      {defaultView !== 'tasks' && (milestonesQuery.data?.length ?? 0) > 0 && (
+        <section
+          aria-labelledby="milestones-section-heading"
+          className="rounded-xl border border-slate-200 bg-white"
+        >
+          <div className="border-b border-slate-200 px-5 py-4">
+            <h2 id="milestones-section-heading" className="text-sm font-semibold text-slate-900">
+              Project Milestones ({milestonesQuery.data?.length ?? 0})
+            </h2>
+          </div>
+          <div className="divide-y divide-slate-200">
+            {milestonesQuery.data?.map((ms) => (
+              <div
+                key={ms.id}
+                className="flex flex-col justify-between gap-3 px-5 py-3.5 sm:flex-row sm:items-center"
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+                      {ms.projectKey}
+                    </span>
+                    <p className="text-sm font-medium text-slate-900">{ms.title}</p>
+                  </div>
+                  {ms.description && <p className="mt-0.5 text-xs text-slate-500">{ms.description}</p>}
+                  <p className="mt-1 font-mono text-[11px] text-slate-500 tabular-nums">
+                    Due {ms.dueDate}
+                  </p>
+                </div>
+                <div className="shrink-0">
+                  {canManage ? (
+                    <select
+                      aria-label={`Status for milestone ${ms.title}`}
+                      value={ms.status}
+                      onChange={(e) =>
+                        updateMilestoneMutation.mutate({
+                          id: ms.id,
+                          status: e.target.value as MilestoneStatus,
+                        })
+                      }
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-800"
+                    >
+                      {MILESTONE_STATUSES.map((s) => (
+                        <option key={s} value={s}>
+                          {s.replace('_', ' ')}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium capitalize text-slate-700">
+                      {ms.status.replace('_', ' ')}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <TaskCommentsModal
+        task={activeCommentTask}
+        onClose={() => setActiveCommentTask(null)}
+        canPost={true}
+      />
+
       {canManage && (
         <>
+          <Modal
+            open={milestoneModalOpen}
+            onClose={() => setMilestoneModalOpen(false)}
+            title="Create milestone"
+            description="Track key delivery checkpoints for a project."
+          >
+            <form
+              onSubmit={milestoneForm.handleSubmit(onCreateMilestone)}
+              noValidate
+              className="space-y-4"
+            >
+              <FormField id="ms-project" label="Project" required>
+                <select
+                  id="ms-project"
+                  value={milestoneProjectId}
+                  onChange={(e) => setMilestoneProjectId(e.target.value)}
+                  className={inputClassName}
+                >
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.projectKey} — {p.name}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+
+              <FormField
+                id="ms-title"
+                label="Milestone title"
+                required
+                error={milestoneForm.formState.errors.title?.message}
+              >
+                <input
+                  id="ms-title"
+                  type="text"
+                  placeholder="e.g. Phase 3: Production Rollout"
+                  className={`${inputClassName} ${
+                    milestoneForm.formState.errors.title ? inputErrorClassName : ''
+                  }`}
+                  {...milestoneForm.register('title')}
+                />
+              </FormField>
+
+              <FormField
+                id="ms-desc"
+                label="Details"
+                error={milestoneForm.formState.errors.description?.message}
+              >
+                <textarea
+                  id="ms-desc"
+                  rows={2}
+                  placeholder="Describe deliverables for this milestone..."
+                  className={inputClassName}
+                  {...milestoneForm.register('description')}
+                />
+              </FormField>
+
+              <FormField
+                id="ms-due"
+                label="Due date"
+                required
+                error={milestoneForm.formState.errors.dueDate?.message}
+              >
+                <input
+                  id="ms-due"
+                  type="date"
+                  className={inputClassName}
+                  {...milestoneForm.register('dueDate')}
+                />
+              </FormField>
+
+              <div className="flex justify-end pt-2">
+                <SubmitButton
+                  pending={milestoneForm.formState.isSubmitting}
+                  label="Create milestone"
+                  pendingLabel="Creating..."
+                />
+              </div>
+            </form>
+          </Modal>
           <Modal
             open={projectModalOpen}
             onClose={() => setProjectModalOpen(false)}

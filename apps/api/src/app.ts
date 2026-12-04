@@ -10,12 +10,16 @@ import type { AppConfig } from './config/env';
 import type { SqliteDb } from './db/sqlite';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { requestIdMiddleware } from './middleware/requestId';
+import { createActivityRouter } from './routes/v1/activity';
 import { createAuthRouter } from './routes/v1/auth';
+import { createCommentsRouter } from './routes/v1/comments';
 import { createHealthRouter } from './routes/v1/health';
+import { createMilestonesRouter } from './routes/v1/milestones';
 import { createOrgRouter } from './routes/v1/org';
 import { createPlatformRouter } from './routes/v1/platform';
 import { createProjectsRouter } from './routes/v1/projects';
 import { createTasksRouter } from './routes/v1/tasks';
+import { createTeamsRouter } from './routes/v1/teams';
 
 function resolveOpenApiDocument(): Record<string, unknown> | null {
   const candidates = [
@@ -55,8 +59,12 @@ export function createApp(config: AppConfig, db: SqliteDb): Express {
   v1.use('/auth', createAuthRouter(config, db));
   v1.use('/platform', createPlatformRouter(config, db));
   v1.use('/org', createOrgRouter(config, db));
+  v1.use('/teams', createTeamsRouter(config, db));
   v1.use('/projects', createProjectsRouter(config, db));
+  v1.use('/milestones', createMilestonesRouter(config, db));
   v1.use('/tasks', createTasksRouter(config, db));
+  v1.use('/comments', createCommentsRouter(config, db));
+  v1.use('/activity', createActivityRouter(config, db));
 
   app.use('/api/v1', v1);
 

@@ -2,11 +2,13 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { MessageSquare } from 'lucide-react';
 import { TASK_STATUSES, type TaskDto, type TaskStatus } from '@worksphere/shared';
 import { ApiClientError, apiRequest } from '@/lib/api-client';
 import { MetricCard } from '@/components/ui/MetricCard';
 import { FormAlert } from '@/components/ui/FormPrimitives';
 import { PriorityBadge, TaskStatusBadge } from '@/components/ui/StatusBadge';
+import { TaskCommentsModal } from './TaskCommentsModal';
 
 export function MemberWorkspaceClient({
   initialTasks,
@@ -18,6 +20,7 @@ export function MemberWorkspaceClient({
   const queryClient = useQueryClient();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [onlyMine, setOnlyMine] = useState(true);
+  const [activeCommentTask, setActiveCommentTask] = useState<TaskDto | null>(null);
 
   const tasksQuery = useQuery({
     queryKey: ['tasks'],
@@ -134,7 +137,16 @@ export function MemberWorkspaceClient({
                     </p>
                   </div>
 
-                  <div className="shrink-0">
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveCommentTask(task)}
+                      aria-label={`Comments for ${task.title}`}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Comments</span>
+                    </button>
                     {isMine ? (
                       <select
                         aria-label={`Status for ${task.title}`}
@@ -167,6 +179,12 @@ export function MemberWorkspaceClient({
           )}
         </div>
       </section>
+
+      <TaskCommentsModal
+        task={activeCommentTask}
+        onClose={() => setActiveCommentTask(null)}
+        canPost={true}
+      />
     </div>
   );
 }

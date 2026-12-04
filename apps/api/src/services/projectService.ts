@@ -7,6 +7,7 @@ import type {
 } from '@worksphere/shared';
 import { type SqliteDb, withTransaction } from '../db/sqlite';
 import { badRequest, conflict, forbidden, notFound } from '../utils/errors';
+import { recordActivity } from './activityService';
 import { recordAuditLog } from './auditService';
 
 interface ProjectRow {
@@ -94,7 +95,7 @@ export function createProject(
   db: SqliteDb,
   organizationId: string,
   input: CreateProjectInput,
-  actor: { userId: string; email: string },
+  actor: { userId: string; email: string; fullName?: string },
   requestId: string,
 ): ProjectDto {
   const existingKey = db
@@ -148,6 +149,16 @@ export function createProject(
       metadata: { projectKey: input.projectKey, name: input.name },
       requestId,
     });
+
+    recordActivity(db, {
+      organizationId,
+      actorId: actor.userId,
+      actorName: actor.fullName ?? actor.email,
+      entityType: 'project',
+      entityId: projectId,
+      eventType: 'project.created',
+      summary: `Created project ${input.name} (${input.projectKey})`,
+    });
   });
 
   return getProjectById(db, organizationId, projectId);
@@ -158,7 +169,7 @@ export function updateProject(
   organizationId: string,
   projectId: string,
   input: UpdateProjectInput,
-  actor: { userId: string; email: string },
+  actor: { userId: string; email: string; fullName?: string },
   requestId: string,
 ): ProjectDto {
   const current = getProjectById(db, organizationId, projectId);
@@ -211,6 +222,16 @@ export function updateProject(
       resourceId: projectId,
       metadata: { updatedFields: Object.keys(input) },
       requestId,
+    });
+
+    recordActivity(db, {
+      organizationId,
+      actorId: actor.userId,
+      actorName: actor.fullName ?? actor.email,
+      entityType: 'project',
+      entityId: projectId,
+      eventType: 'project.updated',
+      summary: `Updated project ${input.name ?? current.name} (${input.status ?? current.status})`,
     });
   });
 

@@ -170,3 +170,57 @@ export const updateTaskSchema = z
   });
 
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
+
+export const createTeamSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Team name must be at least 2 characters')
+    .max(100, 'Team name cannot exceed 100 characters'),
+  description: z.string().trim().max(500, 'Description cannot exceed 500 characters').default(''),
+  leadUserId: z.string().trim().nullable().optional(),
+});
+
+export type CreateTeamInput = z.infer<typeof createTeamSchema>;
+
+export const addTeamMemberSchema = z.object({
+  userId: z.string().trim().min(1, 'Select a team member'),
+});
+
+export type AddTeamMemberInput = z.infer<typeof addTeamMemberSchema>;
+
+export const MILESTONE_STATUSES = ['open', 'in_progress', 'completed'] as const;
+export type MilestoneStatus = (typeof MILESTONE_STATUSES)[number];
+
+export const createMilestoneSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(3, 'Milestone title must be at least 3 characters')
+    .max(140, 'Milestone title cannot exceed 140 characters'),
+  description: z.string().trim().max(1000, 'Description cannot exceed 1000 characters').default(''),
+  dueDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Due date must use YYYY-MM-DD format'),
+  status: z.enum(MILESTONE_STATUSES).default('open'),
+});
+
+export type CreateMilestoneInput = z.infer<typeof createMilestoneSchema>;
+
+export const updateMilestoneSchema = createMilestoneSchema.partial().refine(
+  (data) => Object.keys(data).length > 0,
+  { message: 'Provide at least one milestone field to update' },
+);
+
+export type UpdateMilestoneInput = z.infer<typeof updateMilestoneSchema>;
+
+export const createCommentSchema = z.object({
+  body: z
+    .string()
+    .trim()
+    .min(1, 'Comment cannot be empty')
+    .max(2000, 'Comment cannot exceed 2000 characters'),
+});
+
+export type CreateCommentInput = z.infer<typeof createCommentSchema>;

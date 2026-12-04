@@ -1,12 +1,19 @@
-# WorkSphere Architecture & Engineering Decisions (Assessment 01)
+# WorkSphere Architecture & Engineering Decisions (Assessments 01 & 02)
 
 ## 1. Service Boundaries & Entity Ownership
 
 | Service | Responsibility | Authoritative Entities Owned |
 | --- | --- | --- |
 | **`apps/web` (Next.js 15 App Router)** | Role-specific UI layouts, SSR auth gating, accessible navigation, reusable RHF+Zod forms, TanStack Query client cache | None (stateless presentation & BFF proxy to `/api/v1/*`) |
-| **`apps/api` (Express.js REST API)** | Authentication, JWT/refresh token lifecycle, RBAC & tenant isolation, input validation, audit logging, business rules | `organizations`, `users`, `refresh_tokens`, `invitations`, `projects`, `tasks`, `audit_logs` |
+| **`apps/api` (Express.js REST API)** | Authentication, JWT/refresh token lifecycle, RBAC & tenant isolation, input validation, audit logging, business rules | `organizations`, `users`, `refresh_tokens`, `invitations`, `teams`, `team_members`, `projects`, `milestones`, `tasks`, `comments`, `activity_events`, `audit_logs` |
 | **`packages/shared`** | Single source of truth for Zod schemas, role/permission matrix, and TypeScript DTOs shared across web and API | Schema & contract definitions |
+
+### Express Layered Module Separation (Assessment 02)
+- **Routes (`apps/api/src/routes/v1/`)**: Declarative HTTP endpoint wiring (`auth`, `platform`, `org`, `teams`, `projects`, `milestones`, `tasks`, `comments`, `activity`, `health`).
+- **Controllers (`apps/api/src/controllers/`)**: Request parsing (`params`, `query`, `auth`, `requestId`), service delegation, and consistent `{ data, meta, requestId }` response formatting.
+- **Services (`apps/api/src/services/`)**: Domain rules, RBAC and tenant ownership checks, transactional writes, and automatic `audit_logs` + `activity_events` recording.
+- **Repositories (`apps/api/src/repositories/`)**: Pure parameterized SQL queries and mutations isolated from HTTP types.
+- **Validation & Middleware (`apps/api/src/middleware/`)**: `requestId`, `auth` (JWT + cookie extraction), `requireRole`/`requirePermission`/`requireTenantContext`, `validateBody` (Zod), and safe `errorHandler`.
 
 ---
 

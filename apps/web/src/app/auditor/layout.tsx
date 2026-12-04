@@ -4,6 +4,7 @@ import { RoleShell, type RoleNavItem } from '@/components/layout/RoleShell';
 
 const NAV_ITEMS: RoleNavItem[] = [
   { href: '/auditor', label: 'Audit Trail', icon: 'audit' },
+  { href: '/auditor/activity', label: 'Activity Timeline', icon: 'activity' },
   { href: '/auditor/projects', label: 'Projects Snapshot', icon: 'projects' },
 ];
 

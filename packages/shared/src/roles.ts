@@ -47,13 +47,20 @@ export type Permission =
   | 'platform:audit:read'
   | 'org:members:read'
   | 'org:members:write'
+  | 'org:teams:read'
+  | 'org:teams:write'
   | 'org:invitations:read'
   | 'org:invitations:write'
   | 'org:projects:read'
   | 'org:projects:write'
+  | 'org:milestones:read'
+  | 'org:milestones:write'
   | 'org:tasks:read'
   | 'org:tasks:write'
   | 'org:tasks:update_assigned'
+  | 'org:comments:read'
+  | 'org:comments:write'
+  | 'org:activity:read'
   | 'org:audit:read';
 
 export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
@@ -65,34 +72,57 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
   organization_owner: [
     'org:members:read',
     'org:members:write',
+    'org:teams:read',
+    'org:teams:write',
     'org:invitations:read',
     'org:invitations:write',
     'org:projects:read',
     'org:projects:write',
+    'org:milestones:read',
+    'org:milestones:write',
     'org:tasks:read',
     'org:tasks:write',
     'org:tasks:update_assigned',
+    'org:comments:read',
+    'org:comments:write',
+    'org:activity:read',
     'org:audit:read',
   ],
   project_manager: [
     'org:members:read',
+    'org:teams:read',
+    'org:teams:write',
     'org:projects:read',
     'org:projects:write',
+    'org:milestones:read',
+    'org:milestones:write',
     'org:tasks:read',
     'org:tasks:write',
     'org:tasks:update_assigned',
+    'org:comments:read',
+    'org:comments:write',
+    'org:activity:read',
   ],
   team_member: [
     'org:members:read',
+    'org:teams:read',
     'org:projects:read',
+    'org:milestones:read',
     'org:tasks:read',
     'org:tasks:update_assigned',
+    'org:comments:read',
+    'org:comments:write',
+    'org:activity:read',
   ],
   auditor: [
     'org:members:read',
+    'org:teams:read',
     'org:invitations:read',
     'org:projects:read',
+    'org:milestones:read',
     'org:tasks:read',
+    'org:comments:read',
+    'org:activity:read',
     'org:audit:read',
   ],
 };

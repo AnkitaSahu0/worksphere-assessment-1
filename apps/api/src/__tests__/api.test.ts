@@ -290,4 +290,103 @@ describe('WorkSphere Core API — Auth, RBAC, Validation & Tenant Isolation', ()
     expect(pmDel.status).toBe(200);
     expect(pmDel.body.data.deleted).toBe(true);
   });
+
+  it('supports teams, milestones, task comments, and activity history with validation and tenant isolation', async () => {
+    const pm = await signIn('pm@bharatcloud.in');
+    const priya = await signIn('member@bharatcloud.in');
+    const rohan = await signIn('rohan@bharatcloud.in');
+    const auditor = await signIn('auditor@bharatcloud.in');
+    const nakOwner = await signIn('owner@nakshatra.in');
+
+    // 1. Teams CRUD & cross-tenant guard
+    const invalidTeam = await request(app)
+      .post('/api/v1/teams')
+      .set('Authorization', `Bearer ${pm.accessToken}`)
+      .send({ name: 'A' });
+    expect(invalidTeam.status).toBe(400);
+
+    const createdTeam = await request(app)
+      .post('/api/v1/teams')
+      .set('Authorization', `Bearer ${pm.accessToken}`)
+      .send({
+        name: 'Quality Assurance',
+        description: 'Release verification and test automation.',
+        leadUserId: 'usr-bharat-pm-001',
+      });
+    expect(createdTeam.status).toBe(201);
+    const teamId = createdTeam.body.data.id as string;
+
+    const addMemberRes = await request(app)
+      .post(`/api/v1/teams/${teamId}/members`)
+      .set('Authorization', `Bearer ${pm.accessToken}`)
+      .send({ userId: 'usr-bharat-member-001' });
+    expect(addMemberRes.status).toBe(200);
+    expect(addMemberRes.body.data.memberCount).toBe(2);
+
+    // Cross-tenant team access is rejected
+    const crossTeam = await request(app)
+      .get(`/api/v1/teams/${teamId}`)
+      .set('Authorization', `Bearer ${nakOwner.accessToken}`);
+    expect(crossTeam.status).toBe(403);
+    expect(crossTeam.body.error.code).toBe('TENANT_FORBIDDEN');
+
+    // 2. Milestones CRUD & role boundary
+    const memberMilestoneAttempt = await request(app)
+      .post('/api/v1/projects/prj-bharat-001/milestones')
+      .set('Authorization', `Bearer ${priya.accessToken}`)
+      .send({ title: 'Unauthorized Milestone', dueDate: '2026-12-20' });
+    expect(memberMilestoneAttempt.status).toBe(403);
+
+    const createdMilestone = await request(app)
+      .post('/api/v1/projects/prj-bharat-001/milestones')
+      .set('Authorization', `Bearer ${pm.accessToken}`)
+      .send({
+        title: 'Phase 3: Final QA Sign-off',
+        description: 'Complete regression checks before release.',
+        dueDate: '2026-12-22',
+        status: 'open',
+      });
+    expect(createdMilestone.status).toBe(201);
+    const milestoneId = createdMilestone.body.data.id as string;
+
+    const completedMilestone = await request(app)
+      .patch(`/api/v1/milestones/${milestoneId}`)
+      .set('Authorization', `Bearer ${pm.accessToken}`)
+      .send({ status: 'completed' });
+    expect(completedMilestone.status).toBe(200);
+    expect(completedMilestone.body.data.status).toBe('completed');
+
+    // 3. Comments & author/auditor boundaries
+    const auditorComment = await request(app)
+      .post('/api/v1/tasks/tsk-bharat-001/comments')
+      .set('Authorization', `Bearer ${auditor.accessToken}`)
+      .send({ body: 'Auditor should remain read-only' });
+    expect(auditorComment.status).toBe(403);
+
+    const createdComment = await request(app)
+      .post('/api/v1/tasks/tsk-bharat-001/comments')
+      .set('Authorization', `Bearer ${priya.accessToken}`)
+      .send({ body: 'Completed mobile breakpoint testing across iOS and Android widths.' });
+    expect(createdComment.status).toBe(201);
+    const commentId = createdComment.body.data.id as string;
+
+    // Another team member cannot delete Priya's comment
+    const otherMemberDelete = await request(app)
+      .delete(`/api/v1/comments/${commentId}`)
+      .set('Authorization', `Bearer ${rohan.accessToken}`);
+    expect(otherMemberDelete.status).toBe(403);
+    expect(otherMemberDelete.body.error.code).toBe('COMMENT_DELETE_FORBIDDEN');
+
+    // 4. Activity history reflects the real actions recorded above
+    const activityRes = await request(app)
+      .get('/api/v1/activity?page=1&pageSize=20')
+      .set('Authorization', `Bearer ${priya.accessToken}`);
+    expect(activityRes.status).toBe(200);
+    expect(
+      activityRes.body.data.some((e: { eventType: string }) => e.eventType === 'milestone.completed'),
+    ).toBe(true);
+    expect(
+      activityRes.body.data.some((e: { eventType: string }) => e.eventType === 'comment.created'),
+    ).toBe(true);
+  });
 });

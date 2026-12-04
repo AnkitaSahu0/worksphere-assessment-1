@@ -1,6 +1,12 @@
 import { Router } from 'express';
-import { createProjectSchema, updateProjectSchema } from '@worksphere/shared';
+import {
+  createMilestoneSchema,
+  createProjectSchema,
+  updateProjectSchema,
+} from '@worksphere/shared';
 import type { AppConfig } from '../../config/env';
+import { createMilestonesController } from '../../controllers/milestonesController';
+import { createProjectsController } from '../../controllers/projectsController';
 import type { SqliteDb } from '../../db/sqlite';
 import {
   createAuthMiddleware,
@@ -8,79 +14,41 @@ import {
   requireTenantContext,
 } from '../../middleware/auth';
 import { validateBody } from '../../middleware/validate';
-import {
-  createProject,
-  getProjectById,
-  listProjects,
-  updateProject,
-} from '../../services/projectService';
-import { sendOk } from '../../utils/response';
 
 export function createProjectsRouter(config: AppConfig, db: SqliteDb): Router {
   const router = Router();
   const requireAuth = createAuthMiddleware(config, db);
+  const projectsController = createProjectsController(db);
+  const milestonesController = createMilestonesController(db);
 
   router.use(requireAuth, requireTenantContext);
 
-  router.get('/', requirePermission('org:projects:read'), (req, res) => {
-    const status = typeof req.query.status === 'string' ? req.query.status : undefined;
-    const q = typeof req.query.q === 'string' ? req.query.q : undefined;
-    const projects = listProjects(db, req.auth!.organizationId!, { status, q });
-    sendOk(res, projects, 200, { total: projects.length });
-  });
-
-  router.get('/:projectId', requirePermission('org:projects:read'), (req, res, next) => {
-    try {
-      const project = getProjectById(
-        db,
-        req.auth!.organizationId!,
-        String(req.params.projectId),
-      );
-      sendOk(res, project);
-    } catch (err) {
-      next(err);
-    }
-  });
-
+  router.get('/', requirePermission('org:projects:read'), projectsController.list);
+  router.get('/:projectId', requirePermission('org:projects:read'), projectsController.getById);
   router.post(
     '/',
     requirePermission('org:projects:write'),
     validateBody(createProjectSchema),
-    (req, res, next) => {
-      try {
-        const project = createProject(
-          db,
-          req.auth!.organizationId!,
-          req.body,
-          { userId: req.auth!.userId, email: req.auth!.email },
-          req.requestId,
-        );
-        sendOk(res, project, 201);
-      } catch (err) {
-        next(err);
-      }
-    },
+    projectsController.create,
   );
-
   router.patch(
     '/:projectId',
     requirePermission('org:projects:write'),
     validateBody(updateProjectSchema),
-    (req, res, next) => {
-      try {
-        const project = updateProject(
-          db,
-          req.auth!.organizationId!,
-          String(req.params.projectId),
-          req.body,
-          { userId: req.auth!.userId, email: req.auth!.email },
-          req.requestId,
-        );
-        sendOk(res, project);
-      } catch (err) {
-        next(err);
-      }
-    },
+    projectsController.update,
+  );
+
+  // Project-scoped Milestones
+  router.get(
+    '/:projectId/milestones',
+    requirePermission('org:milestones:read'),
+    milestonesController.listByProject,
+  );
+  router.post(
+    '/:projectId/milestones',
+    requirePermission('org:milestones:write'),
+    validateBody(createMilestoneSchema),
+    milestonesController.createForProject,
   );
 
   return router;

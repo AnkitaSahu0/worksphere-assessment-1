@@ -9,6 +9,7 @@ import type {
 } from '@worksphere/shared';
 import { type SqliteDb, withTransaction } from '../db/sqlite';
 import { badRequest, forbidden, notFound } from '../utils/errors';
+import { recordActivity } from './activityService';
 import { recordAuditLog } from './auditService';
 
 interface TaskRow {
@@ -108,7 +109,7 @@ export function createTask(
   db: SqliteDb,
   organizationId: string,
   input: CreateTaskInput,
-  actor: { userId: string; email: string },
+  actor: { userId: string; email: string; fullName?: string },
   requestId: string,
 ): TaskDto {
   const project = db
@@ -167,6 +168,16 @@ export function createTask(
       metadata: { projectId: input.projectId, title: input.title, priority: input.priority },
       requestId,
     });
+
+    recordActivity(db, {
+      organizationId,
+      actorId: actor.userId,
+      actorName: actor.fullName ?? actor.email,
+      entityType: 'task',
+      entityId: taskId,
+      eventType: 'task.created',
+      summary: `Created task "${input.title}"`,
+    });
   });
 
   return getTaskById(db, organizationId, taskId);
@@ -177,7 +188,7 @@ export function updateTask(
   organizationId: string,
   taskId: string,
   input: UpdateTaskInput,
-  actor: { userId: string; email: string; role: UserRole },
+  actor: { userId: string; email: string; fullName?: string; role: UserRole },
   requestId: string,
 ): TaskDto {
   const existing = getTaskById(db, organizationId, taskId);
@@ -244,6 +255,16 @@ export function updateTask(
       metadata: { updatedFields: Object.keys(input), status: input.status ?? existing.status },
       requestId,
     });
+
+    recordActivity(db, {
+      organizationId,
+      actorId: actor.userId,
+      actorName: actor.fullName ?? actor.email,
+      entityType: 'task',
+      entityId: taskId,
+      eventType: input.status === 'done' ? 'task.completed' : 'task.updated',
+      summary: `Updated task "${input.title ?? existing.title}" (${input.status ?? existing.status})`,
+    });
   });
 
   return getTaskById(db, organizationId, taskId);
@@ -253,7 +274,7 @@ export function deleteTask(
   db: SqliteDb,
   organizationId: string,
   taskId: string,
-  actor: { userId: string; email: string },
+  actor: { userId: string; email: string; fullName?: string },
   requestId: string,
 ): void {
   const existing = getTaskById(db, organizationId, taskId);
@@ -272,6 +293,16 @@ export function deleteTask(
       resourceId: taskId,
       metadata: { title: existing.title, projectKey: existing.projectKey },
       requestId,
+    });
+
+    recordActivity(db, {
+      organizationId,
+      actorId: actor.userId,
+      actorName: actor.fullName ?? actor.email,
+      entityType: 'task',
+      entityId: taskId,
+      eventType: 'task.deleted',
+      summary: `Deleted task "${existing.title}"`,
     });
   });
 }

@@ -1,7 +1,15 @@
 export * from './roles';
 export * from './schemas';
 
-import type { UserRole, OrganizationPlan, OrganizationStatus, ProjectStatus, TaskStatus, TaskPriority } from './index';
+import type {
+  UserRole,
+  OrganizationPlan,
+  OrganizationStatus,
+  ProjectStatus,
+  TaskStatus,
+  TaskPriority,
+  MilestoneStatus,
+} from './index';
 
 export interface AuthUser {
   id: string;
@@ -91,6 +99,63 @@ export interface AuditLogDto {
   resourceId: string;
   metadata: Record<string, unknown>;
   requestId: string;
+  createdAt: string;
+}
+
+export interface TeamMemberSummaryDto {
+  id: string;
+  fullName: string;
+  email: string;
+  role: UserRole;
+  jobTitle: string;
+}
+
+export interface TeamDto {
+  id: string;
+  organizationId: string;
+  name: string;
+  description: string;
+  leadUserId: string | null;
+  leadName: string | null;
+  memberCount: number;
+  members: TeamMemberSummaryDto[];
+  createdAt: string;
+}
+
+export interface MilestoneDto {
+  id: string;
+  organizationId: string;
+  projectId: string;
+  projectKey: string;
+  projectName: string;
+  title: string;
+  description: string;
+  dueDate: string;
+  status: MilestoneStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CommentDto {
+  id: string;
+  organizationId: string;
+  taskId: string;
+  authorId: string;
+  authorName: string;
+  authorRole: UserRole;
+  body: string;
+  createdAt: string;
+}
+
+export interface ActivityEventDto {
+  id: string;
+  organizationId: string;
+  actorId: string | null;
+  actorName: string;
+  entityType: string;
+  entityId: string;
+  eventType: string;
+  summary: string;
   createdAt: string;
 }
 
