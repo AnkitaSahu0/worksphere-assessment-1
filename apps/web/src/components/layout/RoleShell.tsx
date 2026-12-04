@@ -89,10 +89,36 @@ export function RoleShell({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [sseLive, setSseLive] = useState(false);
+  const [liveSummary, setLiveSummary] = useState<string | null>(null);
 
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!user.organizationId || typeof window === 'undefined' || typeof EventSource === 'undefined') {
+      return;
+    }
+    const es = new EventSource('/api/v1/realtime/stream');
+    es.addEventListener('connected', () => setSseLive(true));
+    es.addEventListener('workspace.event', (event) => {
+      try {
+        const parsed = JSON.parse((event as MessageEvent).data) as { summary?: string };
+        if (parsed.summary) {
+          setLiveSummary(parsed.summary);
+        }
+      } catch {
+        // ignore parse errors
+      }
+      router.refresh();
+    });
+    es.onerror = () => setSseLive(false);
+    return () => {
+      es.close();
+      setSseLive(false);
+    };
+  }, [user.organizationId, router]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -188,6 +214,15 @@ export function RoleShell({
             <p className="truncate text-[11px] text-slate-500">{user.email}</p>
           </div>
         </div>
+        {user.organizationId && (
+          <Link
+            href="/operations"
+            className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600"
+          >
+            <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Analytics &amp; Ops</span>
+          </Link>
+        )}
         <Link
           href="/security"
           className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600"
@@ -264,6 +299,15 @@ export function RoleShell({
           </div>
 
           <div className="flex items-center gap-2.5">
+            {user.organizationId && sseLive && (
+              <span
+                title={liveSummary ?? 'Live updates connected'}
+                className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 sm:inline-flex"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                Live
+              </span>
+            )}
             <RoleBadge role={user.role} />
           </div>
         </header>

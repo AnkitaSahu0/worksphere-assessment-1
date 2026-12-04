@@ -38,6 +38,10 @@ async function proxyToExpress(
   const responseHeaders = new Headers();
   const upstreamType = upstream.headers.get('content-type');
   if (upstreamType) responseHeaders.set('content-type', upstreamType);
+  const upstreamDisposition = upstream.headers.get('content-disposition');
+  if (upstreamDisposition) responseHeaders.set('content-disposition', upstreamDisposition);
+  const upstreamCache = upstream.headers.get('cache-control');
+  if (upstreamCache) responseHeaders.set('cache-control', upstreamCache);
   const upstreamReqId = upstream.headers.get('x-request-id');
   if (upstreamReqId) responseHeaders.set('x-request-id', upstreamReqId);
 

@@ -1,6 +1,9 @@
-# WorkSphere — Assessments 01, 02, 03 & 04: Frontend, Core API, Data Model & Auth/RBAC
+# WorkSphere — Assessments 01–08: Full-Stack Platform, Python Analytics, Queues & Integrations
 
-WorkSphere is a multi-tenant B2B SaaS work-management platform built across **Assessment 01 (Frontend Architecture)**, **Assessment 02 (Node.js/Express Core API)**, **Assessment 03 (PostgreSQL Data Model)**, and **Assessment 04 (Authentication & Authorization)**. It pairs a **Next.js App Router** frontend with a layered **Node.js + Express** `/api/v1` REST API (`routes -> controllers -> services -> repositories -> validation -> middleware`) backed by normalized relational schemas, composite tenant foreign keys, optimistic concurrency control, idempotent retries, short-lived JWTs with `jti`/`token_version` revocation, family-scoped refresh-token rotation, login rate limiting, and server-side RBAC.
+WorkSphere is a multi-tenant B2B SaaS work-management platform built across **Assessments 01–08**:
+- **01–04**: Next.js 15 App Router UI, layered Express `/api/v1` REST API, normalized PostgreSQL/SQLite migrations, optimistic concurrency control, idempotency, short-lived JWTs with `jti`/`token_version` revocation, refresh-token rotation, login lockout, and DB-backed RBAC.
+- **05–06**: Streaming Python task-activity ETL package ([packages/py-processor](packages/py-processor)) and standalone FastAPI analytics service ([services/analytics](services/analytics)) for project health, workload, and cycle-time percentiles.
+- **07–08**: Tenant-isolated Server-Sent Events (`/api/v1/realtime/stream`), SQL-backed background job queues with exponential backoff, dead-letter queue (`dead_letter`), worker-restart lease recovery, transactional email outbox, presigned object storage URLs, RFC 5545 `.ics` calendar feeds, outbound webhooks, and HMAC-signed idempotent billing webhooks.
 
 ---
 
@@ -20,8 +23,9 @@ Per the assessment guidelines (*"A partial or mocked implementation must be clea
 - **Database persistence trade-off for zero-config local evaluation**:
   - The production PostgreSQL schema (`db/postgres/001_init.sql`) and `docker-compose.yml` (PostgreSQL 16 + Redis 7) are included in the repository.
   - For immediate local evaluation without requiring a running PostgreSQL daemon, the Express API defaults to `DB_DRIVER=sqlite` using Node.js 24's built-in `node:sqlite` (`DatabaseSync`) with foreign keys, check constraints, transactions, and deterministic seed data across two isolated tenants (**BharatCloud Tech** and **Nakshatra Health**).
-- **Deferred to subsequent assessments (not implemented here)**:
-  - Python/FastAPI analytics microservice, BullMQ/Redis background job workers, and webhook integrations belong to later mandatory assessments in the 15-assessment sequence.
+- **Python & FastAPI Modules (Assessments 05 & 06)**:
+  - `packages/py-processor` provides constant-memory CSV/NDJSON streaming metrics & overdue reports (`pytest` + memory benchmark).
+  - `services/analytics` provides an independently deployable FastAPI service (`pytest` + latency benchmark), integrated cleanly via `/api/v1/analytics/summary` with safe local fallback when the standalone service is offline.
 
 ---
 
@@ -113,6 +117,7 @@ See [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) for captured test output and li
 - [Architecture & Trade-offs](docs/ARCHITECTURE.md)
 - [Data Model, Migrations & Concurrency (Assessment 03)](docs/DATA_MODEL.md)
 - [Authentication, Revocation & RBAC (Assessment 04)](docs/AUTH_SECURITY.md)
+- [Python Processing, FastAPI Analytics, Queues & Integrations (Assessments 05–08)](docs/ADVANCED_MODULES.md)
 - [OpenAPI 3.0 Specification](docs/openapi.yaml)
 - [Postman Collection](docs/WorkSphere.postman_collection.json)
 - [Captured Test Results](docs/TEST_RESULTS.md)

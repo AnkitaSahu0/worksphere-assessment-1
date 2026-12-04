@@ -249,6 +249,73 @@
           }
         }
       ]
+    },
+    {
+      "name": "Analytics, Queues & Integrations (Assessments 06-08)",
+      "item": [
+        {
+          "name": "Get Delivery Analytics Summary",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/analytics/summary"
+          }
+        },
+        {
+          "name": "Export Task Activity CSV (Assessment 05)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/analytics/export.csv"
+          }
+        },
+        {
+          "name": "Enqueue Overdue Reminder Job",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobType\": \"reminder.overdue\",\n  \"idempotencyKey\": \"postman-reminder-001\"\n}"
+            },
+            "url": "{{baseUrl}}/jobs"
+          }
+        },
+        {
+          "name": "Process Background Queue",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/jobs/process"
+          }
+        },
+        {
+          "name": "Download Calendar Feed (.ics)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/integrations/calendar.ics"
+          }
+        },
+        {
+          "name": "Sandbox Billing Plan Checkout",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan\": \"growth\"\n}"
+            },
+            "url": "{{baseUrl}}/integrations/billing/checkout"
+          }
+        }
+      ]
     }
   ]
 }

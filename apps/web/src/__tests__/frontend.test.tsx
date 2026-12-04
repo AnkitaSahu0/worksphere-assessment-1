@@ -2,12 +2,13 @@ import '@testing-library/jest-dom';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { AuthUser, MemberDto, TaskDto } from '@worksphere/shared';
+import type { AnalyticsSummaryDto, AuthUser, MemberDto, TaskDto } from '@worksphere/shared';
 import { LoginForm } from '@/components/forms/LoginForm';
 import { RegisterOrganizationForm } from '@/components/forms/RegisterOrganizationForm';
 import { CreateProjectForm } from '@/components/forms/CreateProjectForm';
 import { RoleShell } from '@/components/layout/RoleShell';
 import { MemberWorkspaceClient } from '@/components/workspaces/MemberWorkspaceClient';
+import { OperationsWorkspaceClient } from '@/components/workspaces/OperationsWorkspaceClient';
 import { SecurityWorkspaceClient } from '@/components/workspaces/SecurityWorkspaceClient';
 
 const pushMock = jest.fn();
@@ -328,6 +329,114 @@ describe('WorkSphere Frontend Architecture (Assessment 01)', () => {
     await user.click(screen.getByRole('button', { name: /sign out all devices/i }));
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith('/login');
+    });
+  });
+
+  it('switches across analytics, queues, and integrations tabs in OperationsWorkspaceClient', async () => {
+    const user = userEvent.setup();
+    const ownerUser: AuthUser = {
+      id: 'usr-owner',
+      organizationId: 'org-1',
+      organizationName: 'BharatCloud Tech',
+      organizationSlug: 'bharatcloud',
+      email: 'owner@bharatcloud.in',
+      fullName: 'Ananya Iyer',
+      role: 'organization_owner',
+      jobTitle: 'Head of Operations',
+    };
+    const analytics: AnalyticsSummaryDto = {
+      organizationId: 'org-1',
+      asOfDate: '2026-12-04',
+      source: 'fastapi',
+      projectHealth: [
+        {
+          project_id: 'prj-1',
+          project_key: 'WEB',
+          name: 'Portal',
+          status: 'active',
+          total_tasks: 4,
+          completed_tasks: 2,
+          overdue_tasks: 0,
+          urgent_open_tasks: 1,
+          completion_pct: 50,
+          health_rating: 'on_track',
+          risk_score: 10,
+        },
+      ],
+      workload: [],
+      cycleTime: {
+        completed_sample_size: 2,
+        avg_cycle_hours: 12,
+        median_cycle_hours: 12,
+        p90_cycle_hours: 14,
+        min_cycle_hours: 10,
+        max_cycle_hours: 14,
+      },
+      delivery: {
+        total_tasks: 4,
+        completed_tasks: 2,
+        open_tasks: 2,
+        overdue_tasks: 0,
+        completion_rate_pct: 50,
+        overdue_ratio_pct: 0,
+        status_breakdown: { done: 2, todo: 2 },
+        priority_breakdown: { high: 4 },
+      },
+    };
+
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/integrations/billing/checkout')) {
+        return mockJsonResponse(200, {
+          data: { checkoutSessionId: 'cs_1', webhookEventId: 'evt_1', plan: 'growth' },
+          requestId: 'req-chk',
+        });
+      }
+      if (url.endsWith('/analytics/summary')) {
+        return mockJsonResponse(200, { data: analytics, requestId: 'req-an' });
+      }
+      if (url.endsWith('/integrations/overview')) {
+        return mockJsonResponse(200, {
+          data: { subscription: null, emails: [], webhooks: [], webhookEvents: [] },
+          requestId: 'req-io',
+        });
+      }
+      return mockJsonResponse(200, { data: [], requestId: 'req-def' });
+    });
+
+    renderWithQuery(
+      <OperationsWorkspaceClient
+        user={ownerUser}
+        initialAnalytics={analytics}
+        initialJobs={[]}
+        initialNotifications={[]}
+        initialIntegrations={{
+          subscription: {
+            organizationId: 'org-1',
+            provider: 'stripe-sandbox',
+            providerCustomerId: 'cus_1',
+            providerSubscriptionId: 'sub_1',
+            plan: 'starter',
+            status: 'active',
+            currentPeriodEnd: '2027-01-01T00:00:00Z',
+            updatedAt: '2026-12-01T00:00:00Z',
+          },
+          emails: [],
+          webhooks: [],
+          webhookEvents: [],
+        }}
+      />,
+    );
+
+    expect(screen.getByText(/analytics engine \(fastapi\)/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /integrations, calendar & billing/i }));
+    await user.click(screen.getByRole('button', { name: /switch to growth/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/integrations/billing/checkout',
+        expect.objectContaining({ method: 'POST' }),
+      );
     });
   });
 });

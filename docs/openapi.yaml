@@ -421,3 +421,104 @@ paths:
       responses:
         '200':
           description: Activity events list
+  /analytics/summary:
+    get:
+      summary: Delivery, project health, workload, and cycle-time analytics (via FastAPI service with local fallback)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Analytics summary
+  /analytics/export.csv:
+    get:
+      summary: Export tenant task-activity CSV compatible with worksphere_processor
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: CSV export stream
+  /realtime/stream:
+    get:
+      summary: Tenant-isolated Server-Sent Events (SSE) live updates stream
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: text/event-stream channel
+  /jobs:
+    get:
+      summary: List background jobs for the authenticated organization
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Background job list
+    post:
+      summary: Enqueue a background job with optional idempotencyKey
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Job queued
+  /jobs/process:
+    post:
+      summary: Claim and execute pending jobs with exponential retry backoff and DLQ routing
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Batch processing summary
+  /jobs/{jobId}/retry:
+    post:
+      summary: Re-queue a dead-letter job back to pending
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Job re-queued
+  /integrations/overview:
+    get:
+      summary: Get subscription status, email outbox, outbound webhooks, and inbound webhook log
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Integrations overview
+  /integrations/calendar.ics:
+    get:
+      summary: Export RFC 5545 iCalendar feed of organization tasks and milestones
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: text/calendar feed
+  /integrations/emails:
+    post:
+      summary: Dispatch transactional email via configured email provider
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Email queued/sent
+  /integrations/storage/presign:
+    post:
+      summary: Issue signed object storage upload/download URLs for a tenant task
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Presigned object URLs
+  /integrations/webhooks/billing:
+    post:
+      summary: Signed inbound subscription/payment webhook receiver (HMAC + idempotent deduplication)
+      responses:
+        '200':
+          description: Event processed or ignored as duplicate
+        '401':
+          description: Missing or invalid webhook signature
