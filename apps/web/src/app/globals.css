@@ -16,6 +16,7 @@ body {
   background-color: var(--ws-bg);
   color: var(--ws-ink);
   font-family: var(--font-sans);
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

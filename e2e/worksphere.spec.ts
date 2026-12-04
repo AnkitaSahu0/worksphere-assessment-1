@@ -121,4 +121,33 @@ test.describe('Assessment 12 — WorkSphere End-to-End Verification', () => {
     });
     expect(createProjStatus).toBe(403);
   });
+
+  test('renders responsive layouts without horizontal overflow on mobile (375px) and tablet (768px)', async ({
+    page,
+  }) => {
+    for (const vp of [
+      { width: 375, height: 812 },
+      { width: 768, height: 1024 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto('/login');
+      const loginOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(loginOverflow).toBe(false);
+    }
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.getByRole('button', { name: /ananya iyer/i }).click();
+    await page.getByRole('button', { name: /sign in to workspace/i }).click();
+    await expect(page).toHaveURL(/\/owner$/);
+
+    for (const route of ['/owner', '/owner/teams', '/owner/projects', '/operations', '/security']) {
+      await page.goto(route);
+      const hasOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(hasOverflow).toBe(false);
+    }
+  });
 });
