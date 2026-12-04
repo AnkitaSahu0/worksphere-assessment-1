@@ -15,5 +15,6 @@ export function requestIdMiddleware(req: Request, res: Response, next: NextFunct
     incoming && /^[a-zA-Z0-9_-]{8,64}$/.test(incoming) ? incoming : crypto.randomUUID();
   req.requestId = requestId;
   res.setHeader('X-Request-Id', requestId);
+  res.setHeader('X-API-Version', 'v1');
   next();
 }

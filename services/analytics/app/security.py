@@ -9,10 +9,14 @@ import json
 import time
 from dataclasses import dataclass
 
-from fastapi import Depends, Header, Request
+from fastapi import Header, Request, Security
+from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 
 from .config import AnalyticsSettings, load_settings
 from .errors import AnalyticsApiError
+
+api_key_scheme = APIKeyHeader(name="X-Service-Key", auto_error=False)
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 @dataclass(frozen=True)
@@ -47,9 +51,9 @@ def _verify_hs256_jwt(token: str, secret: str) -> dict[str, object]:
 
 def require_service_auth(
     request: Request,
-    x_service_key: str | None = Header(default=None, alias="X-Service-Key"),
+    x_service_key: str | None = Security(api_key_scheme),
     x_tenant_id: str | None = Header(default=None, alias="X-Tenant-Id"),
-    authorization: str | None = Header(default=None),
+    bearer: HTTPAuthorizationCredentials | None = Security(bearer_scheme),
 ) -> ServicePrincipal:
     settings: AnalyticsSettings = getattr(request.app.state, "settings", None) or load_settings()
 
@@ -58,13 +62,11 @@ def require_service_auth(
             raise AnalyticsApiError(401, "INVALID_SERVICE_KEY", "Invalid analytics service key")
         return ServicePrincipal(auth_mode="service_key", tenant_id=x_tenant_id)
 
-    if authorization and authorization.startswith("Bearer "):
-        token = authorization[7:].strip()
-        if token:
-            claims = _verify_hs256_jwt(token, settings.jwt_secret)
-            claim_org = claims.get("organizationId")
-            org_str = str(claim_org) if isinstance(claim_org, str) and claim_org else x_tenant_id
-            return ServicePrincipal(auth_mode="bearer_jwt", tenant_id=org_str)
+    if bearer and bearer.credentials:
+        claims = _verify_hs256_jwt(bearer.credentials, settings.jwt_secret)
+        claim_org = claims.get("organizationId")
+        org_str = str(claim_org) if isinstance(claim_org, str) and claim_org else x_tenant_id
+        return ServicePrincipal(auth_mode="bearer_jwt", tenant_id=org_str)
 
     raise AnalyticsApiError(
         401,

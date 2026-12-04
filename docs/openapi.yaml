@@ -3,31 +3,100 @@ info:
   title: WorkSphere Core API
   version: 1.0.0
   description: |
-    Multi-tenant SaaS REST API for WorkSphere (Assessment 01).
-    Enforces JWT + HttpOnly cookie authentication, refresh token rotation/revocation,
-    role-based access control (RBAC), and strict organization tenant isolation.
+    Multi-tenant SaaS REST API for WorkSphere (Assessments 01–15).
+    - **Authentication**: Short-lived access JWTs (`Authorization: Bearer` or `ws_access` HttpOnly cookie) with `jti` revocation and `token_version` invalidation, plus rotating `ws_refresh` tokens.
+    - **Versioning**: Route-prefix versioning (`/api/v1`) and `X-API-Version: v1` response header.
+    - **Rate Limits**: Brute-force sign-in protection (`5` consecutive failed logins → `429 LOGIN_RATE_LIMITED`, 15-minute lockout).
+    - **Webhooks**: Constant-time HMAC-SHA256 verification (`X-WorkSphere-Signature: t=<unix>,v1=<hex>`) with idempotent event-ID deduplication.
 servers:
-  - url: http://localhost:4000/api/v1
+  - url: http://localhost:4001/api/v1
     description: Local Development Server
+  - url: https://api-staging.worksphere.example.com/api/v1
+    description: Staging Environment
+  - url: https://api.worksphere.example.com/api/v1
+    description: Production Environment
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: ws_access
+    webhookHmac:
+      type: apiKey
+      in: header
+      name: X-WorkSphere-Signature
+  parameters:
+    PageParam:
+      in: query
+      name: page
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+      description: 1-based page number
+    PageSizeParam:
+      in: query
+      name: pageSize
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 25
+      description: Page size (max 50)
   schemas:
+    PaginationMeta:
+      type: object
+      properties:
+        page: { type: integer, example: 1 }
+        pageSize: { type: integer, example: 25 }
+        total: { type: integer, example: 42 }
     ErrorEnvelope:
       type: object
       properties:
         error:
           type: object
           properties:
-            code:
-              type: string
-            message:
-              type: string
-            requestId:
-              type: string
+            code: { type: string, example: INVALID_CREDENTIALS }
+            message: { type: string, example: Invalid email or password }
+            details:
+              type: object
+              additionalProperties:
+                type: array
+                items: { type: string }
+            requestId: { type: string, format: uuid }
+  responses:
+    ValidationError:
+      description: Input failed schema validation (400)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Request validation failed
+              details:
+                email: ["Enter a valid work email address"]
+              requestId: "8d3a1c70-9b44-4c6e-8c1a-41f8e7d3c201"
+    RateLimitedError:
+      description: Brute-force / rate-limit exceeded (429)
+      headers:
+        Retry-After:
+          schema: { type: integer, example: 900 }
+          description: Seconds until lockout window expires
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: LOGIN_RATE_LIMITED
+              message: Too many failed sign-in attempts. Please wait 15 minutes before trying again.
+              requestId: "b1f2c901-7e55-4339-9921-1c98d4b7a112"
 paths:
   /health:
     get:
@@ -35,6 +104,14 @@ paths:
       responses:
         '200':
           description: Service is running
+          headers:
+            X-API-Version:
+              schema: { type: string, example: v1 }
+          content:
+            application/json:
+              example:
+                data: { status: ok, service: worksphere-api, version: v1, uptimeSeconds: 120 }
+                requestId: "1a2b3c4d-0000-4000-8000-000000000001"
   /ready:
     get:
       summary: Database readiness check
@@ -54,11 +131,30 @@ paths:
               properties:
                 email: { type: string, format: email }
                 password: { type: string, minLength: 8 }
+            example:
+              email: owner@bharatcloud.in
+              password: WorkSphere!2026
       responses:
         '200':
           description: Authenticated session with access and refresh tokens
+          content:
+            application/json:
+              example:
+                data:
+                  user:
+                    id: usr-bharat-owner-001
+                    organizationId: org-bharat-001
+                    email: owner@bharatcloud.in
+                    fullName: Ananya Iyer
+                    role: organization_owner
+                  accessToken: eyJhbGciOiJIUzI1NiIs...
+                requestId: "3d8c2f10-4b23-4119-a910-55f0b238c110"
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '401':
           description: Invalid credentials
+        '429':
+          $ref: '#/components/responses/RateLimitedError'
   /auth/register-organization:
     post:
       summary: Self-service creation of a new organization and Organization Owner account
@@ -418,9 +514,28 @@ paths:
       summary: Paginated activity history timeline for the authenticated user's organization
       security:
         - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - in: query
+          name: entityType
+          schema: { type: string, example: task }
       responses:
         '200':
-          description: Activity events list
+          description: Activity events list with pagination metadata
+          content:
+            application/json:
+              example:
+                data:
+                  - id: act-bharat-003
+                    organizationId: org-bharat-001
+                    actorName: Priya Nair
+                    entityType: task
+                    eventType: task.completed
+                    summary: Completed task Finalize onboarding welcome screens
+                meta: { page: 1, pageSize: 25, total: 4 }
+                requestId: "90a1b2c3-4444-4111-8222-111111111111"
   /analytics/summary:
     get:
       summary: Delivery, project health, workload, and cycle-time analytics (via FastAPI service with local fallback)
@@ -517,8 +632,33 @@ paths:
   /integrations/webhooks/billing:
     post:
       summary: Signed inbound subscription/payment webhook receiver (HMAC + idempotent deduplication)
+      security:
+        - webhookHmac: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              id: evt_stripe_replay_001
+              provider: stripe-sandbox
+              type: subscription.updated
+              data:
+                organizationId: org-bharat-001
+                plan: enterprise
+                status: active
       responses:
         '200':
           description: Event processed or ignored as duplicate
+          content:
+            application/json:
+              example:
+                data:
+                  duplicate: false
+                  provider: stripe-sandbox
+                  eventId: evt_stripe_replay_001
+                  eventType: subscription.updated
+                  organizationId: org-bharat-001
+                  plan: enterprise
+                requestId: "f1a2b3c4-5555-4222-8333-222222222222"
         '401':
-          description: Missing or invalid webhook signature
+          description: Missing, expired, or invalid HMAC webhook signature
